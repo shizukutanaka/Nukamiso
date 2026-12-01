@@ -702,6 +702,43 @@ NK.burn = {
     return { fontPx: fontPx, lineHeightPx: lineHeightPx, outlinePx: outlinePx, marginV: marginV, lines: items };
   }
 };
+/* ---------- saved-state sanitizing (restore entry guard) ----------
+   localStorage content is user data written by an older version, edited by
+   hand, or corrupted — never trusted input. NK.sanitizeState(raw) converts
+   it into a shape the UI can adopt without further checks. It never throws
+   and never returns the original objects (fresh copies only), so later
+   mutation of editor state cannot leak back into the parsed JSON. */
+NK.sanitizeState = function (raw) {
+  var out = { cues: [], cues2: [], dict: [], lang: null };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  function cleanCues(list) {
+    var res = [];
+    if (!Array.isArray(list)) return res;
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      if (!c || typeof c !== 'object' || Array.isArray(c)) continue;
+      if (typeof c.start !== 'number' || typeof c.end !== 'number') continue;
+      if (!Number.isFinite(c.start) || !Number.isFinite(c.end)) continue;
+      var text = '';
+      if (typeof c.text === 'string') text = c.text;
+      else if (c.text !== null && c.text !== undefined) text = String(c.text);
+      res.push({ start: c.start, end: c.end, text: text });
+    }
+    return res;
+  }
+  out.cues = cleanCues(raw.cues);
+  out.cues2 = cleanCues(raw.cues2);
+  if (Array.isArray(raw.dict)) {
+    for (var i = 0; i < raw.dict.length; i++) {
+      var d = raw.dict[i];
+      if (!d || typeof d !== 'object' || Array.isArray(d)) continue;
+      if (typeof d.from !== 'string' || typeof d.to !== 'string') continue;
+      out.dict.push({ from: d.from, to: d.to });
+    }
+  }
+  if (raw.lang === 'ja' || raw.lang === 'en') out.lang = raw.lang;
+  return out;
+};
 /* ==== NK CORE END ==== */
 </script>
 <script>
@@ -910,10 +947,10 @@ NK.burn = {
     }
     if (!raw) return;
     try {
-      var s = JSON.parse(raw);
-      if (Array.isArray(s.cues)) state.cues = s.cues;
-      if (Array.isArray(s.cues2)) state.cues2 = s.cues2;
-      if (Array.isArray(s.dict)) NK.dict.entries = s.dict;
+      var s = NK.sanitizeState(JSON.parse(raw));
+      state.cues = s.cues;
+      state.cues2 = s.cues2;
+      NK.dict.entries = s.dict;
       if (s.lang) lang = s.lang;
     } catch (e) {
       try {
