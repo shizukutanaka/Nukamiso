@@ -4,6 +4,7 @@
    Run: node tests/run-tests.js */
 const fs = require('fs');
 const path = require('path');
+const childProcess = require('child_process');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'nukamiso.html'), 'utf8');
 const m = html.match(/\/\* ==== NK CORE BEGIN ==== \*\/([\s\S]*?)\/\* ==== NK CORE END ==== \*\//);
@@ -178,7 +179,7 @@ const TX = NK.transcribe;
 ok(!!TX, 'NK.transcribe exists');
 ok(/^https:\/\/cdn\.jsdelivr\.net\//.test(TX.ENGINE_URL) && TX.ENGINE_URL.includes('@3.7.2'), 'engine URL is pinned (Transformers.js 3.7.2 on jsDelivr)');
 eq(TX.MODELS.length, 5, 'five models offered');
-ok(TX.MODELS.every(m => /^(Xenova|onnx-community)\/whisper-/.test(m.id) && m.sizeMB > 0 && m.labelJa && m.labelEn), 'model metadata complete');
+ok(TX.MODELS.every(m => /^(Xenova|onnx-community)\/whisper-/.test(m.id) && m.sizeMB > 0 && m.labelKey), 'model metadata complete');
 ok(new Set(TX.MODELS.map(m => m.id)).size === TX.MODELS.length, 'model ids unique');
 ok(TX.MODELS.every((m, i) => i === 0 || m.sizeMB > TX.MODELS[i - 1].sizeMB), 'model sizes ascend with capability');
 eq(TX.MODELS[0].id, 'Xenova/whisper-tiny', 'smallest model stays the default (first entry)');
@@ -337,11 +338,15 @@ eq(NK.sanitizeState({ cues: [{ start: 1000, end: 1000, text: 'zero' }, { start: 
 eq(NK.sanitizeState({
   dict: [null, { from: 1, to: 'x' }, { from: 'a' }, { from: 'a', to: 5 }, { from: 'a', to: 'b' }]
 }).dict, [{ from: 'a', to: 'b' }], 'dict null/non-string entries dropped, valid entry kept');
-/* lang: 'fr' -> null, 'en' kept */
-eq(NK.sanitizeState({ lang: 'fr' }).lang, null, "lang 'fr' -> null");
+/* stage-1 UI languages are kept; unsupported languages are dropped */
+eq(NK.sanitizeState({ lang: 'fr' }).lang, 'fr', "lang 'fr' kept");
 eq(NK.sanitizeState({ lang: 'en' }).lang, 'en', "lang 'en' kept");
 eq(NK.sanitizeState({ lang: 'ja' }).lang, 'ja', "lang 'ja' kept");
 eq(NK.sanitizeState({ lang: '' }).lang, null, 'lang empty string -> null');
+for (const uiLang of ['es', 'de', 'pt', 'ko', 'zh-Hans']) {
+  eq(NK.sanitizeState({ lang: uiLang }).lang, uiLang, 'lang ' + uiLang + ' kept');
+}
+eq(NK.sanitizeState({ lang: 'it' }).lang, null, "lang 'it' -> null");
 /* missing text -> '' */
 eq(NK.sanitizeState({ cues: [{ start: 0, end: 1 }] }).cues, [{ start: 0, end: 1, text: '' }], 'cue without text gets empty string');
 eq(NK.sanitizeState({ cues: [{ start: 0, end: 1, text: null }] }).cues, [{ start: 0, end: 1, text: '' }], 'cue with null text gets empty string');
@@ -354,6 +359,41 @@ ok(san.cues[0] !== origCue, 'sanitized cue is a fresh object');
 ok(san.dict[0] !== origEntry, 'sanitized dict entry is a fresh object');
 /* non-array cues/cues2/dict -> empty arrays */
 eq(NK.sanitizeState({ cues: 'nope', cues2: 42, dict: {} }), emptyResult, 'non-array fields fall back to empty');
+
+/* ---- locale files and generated bundle (i18n stage 1) ---- */
+const localeManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'locales', 'manifest.json'), 'utf8'));
+const localeIds = localeManifest.locales.map(l => l.id);
+eq(localeIds, ['ja', 'en', 'es', 'de', 'fr', 'pt', 'ko', 'zh-Hans'], 'locale manifest lists the 8 stage-1 locales');
+const localeData = {};
+for (const id of localeIds) {
+  localeData[id] = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'locales', id + '.json'), 'utf8'));
+}
+const canonicalLocaleKeys = Object.keys(localeData.ja).sort();
+eq(canonicalLocaleKeys.length, 90, 'canonical ja locale has 90 keys');
+for (const id of localeIds) {
+  eq(Object.keys(localeData[id]).sort(), canonicalLocaleKeys, 'locale key set matches ja: ' + id);
+}
+function localePlaceholders(s) {
+  return Array.from(new Set((String(s).match(/\{[A-Za-z0-9_]+\}/g) || []))).sort().join(' ');
+}
+ok(localeIds.every(id => canonicalLocaleKeys.every(k =>
+  typeof localeData[id][k] === 'string' && localeData[id][k].length > 0 &&
+  localePlaceholders(localeData[id][k]) === localePlaceholders(localeData.ja[k])
+)), 'all locale values are non-empty and preserve placeholders');
+const htmlDataKeys = new Set();
+for (const m of html.matchAll(/data-i18n(?:-ph)?="([^"]+)"/g)) htmlDataKeys.add(m[1]);
+ok(Array.from(htmlDataKeys).every(k => canonicalLocaleKeys.includes(k)), 'every data-i18n key exists in the locale files');
+const literalTranslationKeys = new Set();
+for (const m of html.matchAll(/\btf?\('([^']+)'/g)) literalTranslationKeys.add(m[1]);
+ok(Array.from(literalTranslationKeys).every(k => canonicalLocaleKeys.includes(k)), 'every literal t()/tf() key exists in the locale files');
+const issueCodes = new Set();
+for (const m of html.matchAll(/nkIssue\('[^']+',\s*'([^']+)'/g)) issueCodes.add(m[1]);
+ok(Array.from(issueCodes).every(k => canonicalLocaleKeys.includes(k)), 'every validation issue code exists in the locale files');
+ok(TX.MODELS.every(m => canonicalLocaleKeys.includes(m.labelKey)), 'every transcription model label key exists in the locale files');
+const localeBuild = childProcess.spawnSync(process.execPath,
+  [path.join(__dirname, '..', 'tools', 'build-locales.js'), '--check'],
+  { cwd: path.join(__dirname, '..'), encoding: 'utf8' });
+eq(localeBuild.status, 0, 'embedded locale bundle is up to date' + (localeBuild.status ? ': ' + localeBuild.stderr : ''));
 
 console.log('tests: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

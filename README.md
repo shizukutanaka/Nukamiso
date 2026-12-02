@@ -36,7 +36,7 @@ as its entire frontend. No server, no account.
 その他: 字幕の検証（`nkValidate` — 時刻逆行・重なり・長すぎる行などを指摘）、
 キューの追加・削除・分割・結合・全体シフト、動画/音声ファイルの再生と現在行ハイライト、
 File System Access API による保存（非対応環境ではダウンロードにフォールバック）、
-日本語/英語 UI 切替、作業状態の自動保存（localStorage）。
+8言語の UI 切替（日本語・英語・スペイン語・ドイツ語・フランス語・ポルトガル語・韓国語・簡体中国語）、作業状態の自動保存（localStorage）。
 
 ## 使い方 (Usage)
 
@@ -65,6 +65,8 @@ File System Access API による保存（非対応環境ではダウンロード
 
 ```sh
 node tests/run-tests.js          # コアロジック単体 + fuzz（依存ゼロ）
+# UI文言の正本は locales/*.json。変更後は nukamiso.html の埋め込みロケール束を再生成:
+node tools/build-locales.js
 # 実 UI テスト（Electron 34 + Xvfb が必要）:
 xvfb-run -a <electron-binary> tests/ui-main.js --no-sandbox
 ```

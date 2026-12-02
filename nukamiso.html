@@ -12,7 +12,7 @@
      it uses the browser's own speech recognition (in Chrome, recognition
      happens on Google's servers) — see the note next to the 🎙 button. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; style-src 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src blob: https://cdn.jsdelivr.net; connect-src https://cdn.jsdelivr.net https://huggingface.co https://cdn-lfs.huggingface.co https://*.hf.co; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Nukamiso — Subtitle Editor</title>
+<title>Nukamiso — 字幕エディタ</title>
 <style>
 :root{
   --bg:#f5f1ea; --panel:#fffdf8; --ink:#2b2620; --sub:#7a7264;
@@ -73,7 +73,7 @@ label.chk{font-size:12px;color:var(--sub);display:inline-flex;gap:4px;align-item
   </label>
   <button class="btn primary" id="btnSave" data-i18n="save">保存</button>
   <button class="btn" id="btnValidate" data-i18n="validate">検証</button>
-  <button class="btn" id="btnLang">EN</button>
+  <select class="btn" id="selUiLang"></select>
 </header>
 <main>
   <section>
@@ -111,7 +111,7 @@ label.chk{font-size:12px;color:var(--sub);display:inline-flex;gap:4px;align-item
       <div class="toolbar" style="margin-top:8px">
         <button class="btn" id="btnAsr">🎙 <span data-i18n="asrStart">音声入力開始</span></button>
         <select class="btn" id="selAsrLang">
-          <option value="ja-JP">日本語</option><option value="en-US">English</option>
+          <option value="ja-JP" data-i18n="asrLangJa">日本語</option><option value="en-US" data-i18n="asrLangEn">英語</option>
         </select>
         <span id="asrStatus"></span>
       </div>
@@ -155,7 +155,7 @@ label.chk{font-size:12px;color:var(--sub);display:inline-flex;gap:4px;align-item
     </div>
   </section>
 </main>
-<footer>Nukamiso — Single-file / Zero-dependency / Local-first / Zero-telemetry. <span data-i18n="footerNote">データはこの端末内にのみ保存されます（音声入力の例外はメディア欄の注記をご覧ください）。</span></footer>
+<footer>Nukamiso — <span data-i18n="footerPrinciples">単一ファイル / 依存ゼロ / ローカルファースト / テレメトリゼロ</span>. <span data-i18n="footerNote">データはこの端末内にのみ保存されます（音声入力の例外はメディア欄の注記をご覧ください）。</span></footer>
 
 <script>
 'use strict';
@@ -388,24 +388,31 @@ NK.serialize = {
 };
 
 /* ---------- validation ---------- */
-/* nkValidate(text) -> { format, cues, issues: [{level, message, cue?}] }.
-   issues is ALWAYS an array, including for format 'unknown'
-   (regression guard for the Phase E bug where unknown dropped issues). */
+/* nkValidate(text) -> { format, cues, issues: [{level, message, code?, params?, cue?}] }.
+   message keeps the original English text for API compatibility; code/params
+   let the UI render the same issue in the selected locale. issues is ALWAYS
+   an array, including for format 'unknown' (regression guard for the Phase E
+   bug where unknown dropped issues). */
+function nkIssue(level, code, message, params, cue) {
+  var out = { level: level, code: code, params: params || {}, message: message };
+  if (typeof cue === 'number') out.cue = cue;
+  return out;
+}
 NK.nkValidate = function (text) {
   var format = NK.detectFormat(text);
   var issues = [];
   if (format === 'unknown') {
-    issues.push({ level: 'error', message: 'Could not detect subtitle format (expected SRT, VTT or ASS).' });
+    issues.push(nkIssue('error', 'issueUnknownFormat', 'Could not detect subtitle format (expected SRT, VTT or ASS).'));
     if (typeof text !== 'string' || !text || !text.trim()) {
-      issues.push({ level: 'error', message: 'Input is empty.' });
+      issues.push(nkIssue('error', 'issueEmptyInput', 'Input is empty.'));
     } else {
-      issues.push({ level: 'warning', message: 'No cue timestamps (--> lines) were found.' });
+      issues.push(nkIssue('warning', 'issueNoTimestamps', 'No cue timestamps (--> lines) were found.'));
     }
     return { format: format, cues: [], issues: issues };
   }
   var cues = NK.parse.auto(text);
   if (!cues.length) {
-    issues.push({ level: 'error', message: 'Format looks like ' + format.toUpperCase() + ' but no cues could be parsed.' });
+    issues.push(nkIssue('error', 'issueNoCuesParsed', 'Format looks like ' + format.toUpperCase() + ' but no cues could be parsed.', { format: format.toUpperCase() }));
   }
   return { format: format, cues: cues, issues: issues.concat(NK.validateCues(cues)) };
 };
@@ -415,26 +422,28 @@ NK.validateCues = function (cues) {
   var cs = cues || [];
   for (var i = 0; i < cs.length; i++) {
     var c = cs[i];
+    var cueNo = i + 1;
     if (!(c.end > c.start)) {
-      issues.push({ level: 'error', cue: i, message: 'Cue ' + (i + 1) + ': end time is not after start time.' });
+      issues.push(nkIssue('error', 'issueEndBeforeStart', 'Cue ' + cueNo + ': end time is not after start time.', { cue: cueNo }, i));
     }
     if (i > 0 && c.start < cs[i - 1].start) {
-      issues.push({ level: 'warning', cue: i, message: 'Cue ' + (i + 1) + ': start time goes backwards.' });
+      issues.push(nkIssue('warning', 'issueStartBackwards', 'Cue ' + cueNo + ': start time goes backwards.', { cue: cueNo }, i));
     }
     if (i > 0 && c.start < cs[i - 1].end) {
-      issues.push({ level: 'warning', cue: i, message: 'Cue ' + (i + 1) + ': overlaps the previous cue.' });
+      issues.push(nkIssue('warning', 'issueOverlap', 'Cue ' + cueNo + ': overlaps the previous cue.', { cue: cueNo }, i));
     }
     if (!c.text || !String(c.text).trim()) {
-      issues.push({ level: 'warning', cue: i, message: 'Cue ' + (i + 1) + ': text is empty.' });
+      issues.push(nkIssue('warning', 'issueEmptyText', 'Cue ' + cueNo + ': text is empty.', { cue: cueNo }, i));
     }
     var lines = String(c.text || '').split('\n');
     for (var j = 0; j < lines.length; j++) {
       if (lines[j].length > 42) {
-        issues.push({ level: 'info', cue: i, message: 'Cue ' + (i + 1) + ': line ' + (j + 1) + ' is long (' + lines[j].length + ' chars > 42).' });
+        issues.push(nkIssue('info', 'issueLongLine', 'Cue ' + cueNo + ': line ' + (j + 1) + ' is long (' + lines[j].length + ' chars > 42).', { cue: cueNo, line: j + 1, chars: lines[j].length }, i));
       }
     }
     if (c.end - c.start > 7000) {
-      issues.push({ level: 'info', cue: i, message: 'Cue ' + (i + 1) + ': duration is long (' + ((c.end - c.start) / 1000).toFixed(1) + 's > 7s).' });
+      var seconds = ((c.end - c.start) / 1000).toFixed(1);
+      issues.push(nkIssue('info', 'issueLongDuration', 'Cue ' + cueNo + ': duration is long (' + seconds + 's > 7s).', { cue: cueNo, seconds: seconds }, i));
     }
   }
   return issues;
@@ -530,11 +539,11 @@ NK.transcribe = {
      2026-10-29) the character error rate falls from 26.3% (base) to
      8.9% (large-v3-turbo); this app does not re-measure them. */
   MODELS: [
-    { id: 'Xenova/whisper-tiny', sizeMB: 42, labelJa: 'Whisper Tiny（高速・軽量）', labelEn: 'Whisper Tiny (fast, small)' },
-    { id: 'Xenova/whisper-base', sizeMB: 80, labelJa: 'Whisper Base（Tiny より高精度・日本語向き）', labelEn: 'Whisper Base (more accurate than Tiny, better for Japanese)' },
-    { id: 'Xenova/whisper-small', sizeMB: 253, labelJa: 'Whisper Small（Base より高精度）', labelEn: 'Whisper Small (more accurate than Base)' },
-    { id: 'Xenova/whisper-medium', sizeMB: 780, labelJa: 'Whisper Medium（Small より高精度・低速）', labelEn: 'Whisper Medium (more accurate than Small, slower)' },
-    { id: 'onnx-community/whisper-large-v3-turbo', sizeMB: 1088, labelJa: 'Whisper Large v3 Turbo（最も高精度・大容量）', labelEn: 'Whisper Large v3 Turbo (most accurate, very large)' }
+    { id: 'Xenova/whisper-tiny', sizeMB: 42, labelKey: 'modelTiny' },
+    { id: 'Xenova/whisper-base', sizeMB: 80, labelKey: 'modelBase' },
+    { id: 'Xenova/whisper-small', sizeMB: 253, labelKey: 'modelSmall' },
+    { id: 'Xenova/whisper-medium', sizeMB: 780, labelKey: 'modelMedium' },
+    { id: 'onnx-community/whisper-large-v3-turbo', sizeMB: 1088, labelKey: 'modelLargeV3Turbo' }
   ],
   SAMPLE_RATE: 16000,
   CHUNK_MS: 30000, /* Whisper's context window is 30 seconds. */
@@ -737,7 +746,7 @@ NK.sanitizeState = function (raw) {
       out.dict.push({ from: d.from, to: d.to });
     }
   }
-  if (raw.lang === 'ja' || raw.lang === 'en') out.lang = raw.lang;
+  if (['ja', 'en', 'es', 'de', 'fr', 'pt', 'ko', 'zh-Hans'].indexOf(raw.lang) >= 0) out.lang = raw.lang;
   return out;
 };
 /* ==== NK CORE END ==== */
@@ -838,89 +847,810 @@ NK.sanitizeState = function (raw) {
 (function () {
   if (typeof document === 'undefined') return;
 
+  /* ==== NK LOCALES BEGIN ==== */
   var I18N = {
-    ja: { openSub: '字幕を開く', openMedia: '動画/音声を開く', saveAs: '保存形式', save: '保存', validate: '検証',
-      cues: '字幕キュー', addCue: '＋追加', shiftAll: '全体シフト', dictAuto: '辞書を自動適用', dictApply: '辞書を全キューに適用',
-      colStart: '開始', colEnd: '終了', colText: 'テキスト', dictTitle: 'ユーザー辞書', dictFrom: '誤認識（例: ぬかみそ）',
-      dictTo: '正表記（例: 糠味噌）', add: '追加', media: 'メディア', asrStart: '音声入力開始', asrStop: '音声入力停止',
-      asrUnsupported: 'このブラウザは音声認識に対応していません。手入力で全機能が使えます。',
-      asrNote: '音声入力はブラウザの音声認識（Web Speech API）を使います。Chrome では音声が Google のサーバーで認識されるため、この方法では音声が端末の外に出ます。音声を端末の外に出したくない場合は、録音したメディアファイルを下の「ファイルから文字起こし（端末内）」で処理してください。',
-      track2: '翻訳トラック（第2言語）', copyTiming: 'タイミングを複写', saveTrack2: '第2トラックを保存',
-      footerNote: 'データはこの端末内にのみ保存されます（音声入力の例外はメディア欄の注記をご覧ください）。', listening: '聞き取り中…', split: '分割', merge: '結合', del: '削除',
-      noIssues: '問題は見つかりませんでした。', saved: '保存しました',
-      persistFailed: '自動保存に失敗しました（ブラウザの保存領域が使えません）。作業内容は「保存」ボタンでファイルに書き出してください。',
-      restoreFailed: '保存データの読み込みに失敗したため、元のデータを退避しました。',
-      txTitle: 'ファイルから文字起こし（端末内）', txLoad: 'エンジンをダウンロード', txLoaded: 'エンジン読込済み',
-      txStart: '文字起こし開始', txCancel: '中断',
-      txInfo: 'エンジン（{engineSrc}、約{engineMB}MB）とモデル（{modelSrc}、約{modelMB}MB）は、このボタンを押したときだけダウンロードされます。音声・字幕データは端末の外に送信されません（認識は端末内で実行）。モデルはブラウザに保存され、次回は再ダウンロード不要です。',
-      txNeedMedia: '先に「動画/音声を開く」でファイルを選んでください。',
-      txLoading: 'エンジンとモデルをダウンロード中… {pct}%',
-      txReady: '準備完了。「文字起こし開始」を押してください。',
-      txLoadFailed: 'エンジンの取得に失敗しました: {msg}',
-      txLoadCancelled: 'ダウンロードを中断しました。',
-      txDecoding: '音声をデコード中…',
-      txDecodeFailed: 'このファイルはブラウザでデコードできませんでした。ブラウザが再生できる形式（MP3 / WAV / MP4 / WebM など）のファイルをお試しください。大きな動画は、音声だけのファイルにすると成功しやすくなります。',
-      txRunning: '文字起こし中… {done}/{total}（{pct}%）',
-      txDone: '文字起こし完了: {n} 行の字幕を追加しました。',
-      txCancelled: '中断しました（{n} 行の字幕を追加しました）。',
-      txFailed: '文字起こしに失敗しました: {msg}',
-      burnTitle: '字幕を焼き込んで書き出し（端末内）', burnStart: '焼き込み書き出し', burnCancel: '中断',
-      burnInfo: '開いた動画に現在の字幕（第1トラック）を焼き込み、新しい動画ファイルとして書き出します。処理は端末内だけで行われ、動画・音声・字幕が送信されることはありません。書き出しは動画を再生しながら行うため、再生時間とほぼ同じ時間がかかり、その間このタブを開いたままにしてください。出力はブラウザが対応する形式（MP4 または WebM）で、結果全体をメモリに保持するため、長い動画（目安として10分を超えるもの）ではメモリ不足で失敗することがあります。',
-      burnNeedMedia: '先に「動画/音声を開く」で動画ファイルを選んでください。',
-      burnNoCues: '字幕がありません。先に字幕を作成または読み込んでください。',
-      burnUnsupported: 'このブラウザは動画の再エンコード（MediaRecorder）に対応していないため、焼き込み書き出しは使えません。字幕ファイル（SRT など）の書き出しは通常どおり使えます。',
-      burnNoCapture: 'このブラウザでは映像の取り込み（canvas.captureStream）に対応していないため、焼き込み書き出しは使えません。',
-      burnAudioOnly: 'このファイルには映像がありません（音声のみ）。焼き込みは動画ファイルでお試しください。',
-      burnRunning: '焼き込み中… {pct}%（このタブを開いたままにしてください）',
-      burnDone: '書き出しました: {name}',
-      burnNoAudio: '※音声を取り込めなかったため、無音の動画になっています。',
-      burnCancelled: '中断しました（ファイルは書き出していません）。',
-      burnFailed: '焼き込みに失敗しました: {msg}' },
-    en: { openSub: 'Open subtitles', openMedia: 'Open video/audio', saveAs: 'Format', save: 'Save', validate: 'Validate',
-      cues: 'Subtitle cues', addCue: '+ Add', shiftAll: 'Shift all', dictAuto: 'Auto-apply dictionary', dictApply: 'Apply dictionary to all cues',
-      colStart: 'Start', colEnd: 'End', colText: 'Text', dictTitle: 'User dictionary', dictFrom: 'Mis-recognized (e.g. nukamiso)',
-      dictTo: 'Correct form', add: 'Add', media: 'Media', asrStart: 'Start voice input', asrStop: 'Stop voice input',
-      asrUnsupported: 'This browser does not support speech recognition. All features remain available via manual input.',
-      asrNote: 'Voice input uses the browser\'s speech recognition (Web Speech API). In Chrome, your voice is recognized on Google\'s servers, so with this method audio does leave the device. To keep audio fully on-device, record it to a media file and use "Transcribe a file (on-device)" below instead.',
-      track2: 'Translation track (2nd language)', copyTiming: 'Copy timing', saveTrack2: 'Save track 2',
-      footerNote: 'Your data is stored only on this device (see the note in the Media panel for the voice-input exception).', listening: 'Listening…', split: 'Split', merge: 'Merge', del: 'Delete',
-      noIssues: 'No issues found.', saved: 'Saved',
-      persistFailed: 'Auto-save failed (browser storage is unavailable). Please export your work to a file with the Save button.',
-      restoreFailed: 'Saved data could not be loaded; the original data was preserved under a backup key.',
-      txTitle: 'Transcribe a file (on-device)', txLoad: 'Download engine', txLoaded: 'Engine ready',
-      txStart: 'Start transcription', txCancel: 'Cancel',
-      txInfo: 'The engine ({engineSrc}, ~{engineMB} MB) and model ({modelSrc}, ~{modelMB} MB) are downloaded only when you press this button. Audio and subtitle data are never sent anywhere (recognition runs on this device). The model is cached by the browser, so it is not downloaded again next time.',
-      txNeedMedia: 'First choose a file with "Open video/audio".',
-      txLoading: 'Downloading engine and model… {pct}%',
-      txReady: 'Ready. Press "Start transcription".',
-      txLoadFailed: 'Failed to download the engine: {msg}',
-      txLoadCancelled: 'Download cancelled.',
-      txDecoding: 'Decoding audio…',
-      txDecodeFailed: 'This file could not be decoded by the browser. Please try a file in a format the browser can play (MP3 / WAV / MP4 / WebM, etc.). For large videos, an audio-only file works better.',
-      txRunning: 'Transcribing… {done}/{total} ({pct}%)',
-      txDone: 'Done: added {n} subtitle cues.',
-      txCancelled: 'Cancelled (added {n} subtitle cues).',
-      txFailed: 'Transcription failed: {msg}',
-      burnTitle: 'Burn subtitles into video (on-device)', burnStart: 'Export with burned-in subtitles', burnCancel: 'Cancel',
-      burnInfo: 'Renders the current subtitles (track 1) into the opened video and exports a new video file. Everything happens on this device: the video, audio and subtitles are never sent anywhere. Export plays the video through in real time, so it takes about as long as the video itself; keep this tab open meanwhile. The output format is whichever your browser supports (MP4 or WebM), and the whole result is held in memory, so long videos (as a guide, over about 10 minutes) may fail when memory runs out.',
-      burnNeedMedia: 'First choose a video file with "Open video/audio".',
-      burnNoCues: 'There are no subtitles yet. Create or open subtitles first.',
-      burnUnsupported: 'This browser cannot re-encode video (no MediaRecorder), so burned-in export is unavailable. Exporting subtitle files (SRT etc.) works as usual.',
-      burnNoCapture: 'This browser cannot capture canvas video (no canvas.captureStream), so burned-in export is unavailable.',
-      burnAudioOnly: 'This file has no picture (audio only). Burned-in export needs a video file.',
-      burnRunning: 'Burning in… {pct}% (keep this tab open)',
-      burnDone: 'Exported: {name}',
-      burnNoAudio: 'Note: the audio could not be captured, so the exported video is silent.',
-      burnCancelled: 'Cancelled (no file was exported).',
-      burnFailed: 'Burned-in export failed: {msg}' }
-  };
+  "ja": {
+    "openSub": "字幕を開く",
+    "openMedia": "動画/音声を開く",
+    "saveAs": "保存形式",
+    "save": "保存",
+    "validate": "検証",
+    "cues": "字幕キュー",
+    "addCue": "＋追加",
+    "shiftAll": "全体シフト",
+    "dictAuto": "辞書を自動適用",
+    "dictApply": "辞書を全キューに適用",
+    "colStart": "開始",
+    "colEnd": "終了",
+    "colText": "テキスト",
+    "dictTitle": "ユーザー辞書",
+    "dictFrom": "誤認識（例: ぬかみそ）",
+    "dictTo": "正表記（例: 糠味噌）",
+    "add": "追加",
+    "media": "メディア",
+    "asrStart": "音声入力開始",
+    "asrStop": "音声入力停止",
+    "asrUnsupported": "このブラウザは音声認識に対応していません。手入力で全機能が使えます。",
+    "asrNote": "音声入力はブラウザの音声認識（Web Speech API）を使います。Chrome では音声が Google のサーバーで認識されるため、この方法では音声が端末の外に出ます。音声を端末の外に出したくない場合は、録音したメディアファイルを下の「ファイルから文字起こし（端末内）」で処理してください。",
+    "track2": "翻訳トラック（第2言語）",
+    "copyTiming": "タイミングを複写",
+    "saveTrack2": "第2トラックを保存",
+    "footerNote": "データはこの端末内にのみ保存されます（音声入力の例外はメディア欄の注記をご覧ください）。",
+    "listening": "聞き取り中…",
+    "split": "分割",
+    "merge": "結合",
+    "del": "削除",
+    "noIssues": "問題は見つかりませんでした。",
+    "saved": "保存しました",
+    "persistFailed": "自動保存に失敗しました（ブラウザの保存領域が使えません）。作業内容は「保存」ボタンでファイルに書き出してください。",
+    "restoreFailed": "保存データの読み込みに失敗したため、元のデータを退避しました。",
+    "txTitle": "ファイルから文字起こし（端末内）",
+    "txLoad": "エンジンをダウンロード",
+    "txLoaded": "エンジン読込済み",
+    "txStart": "文字起こし開始",
+    "txCancel": "中断",
+    "txInfo": "エンジン（{engineSrc}、約{engineMB}MB）とモデル（{modelSrc}、約{modelMB}MB）は、このボタンを押したときだけダウンロードされます。音声・字幕データは端末の外に送信されません（認識は端末内で実行）。モデルはブラウザに保存され、次回は再ダウンロード不要です。",
+    "txNeedMedia": "先に「動画/音声を開く」でファイルを選んでください。",
+    "txLoading": "エンジンとモデルをダウンロード中… {pct}%",
+    "txReady": "準備完了。「文字起こし開始」を押してください。",
+    "txLoadFailed": "エンジンの取得に失敗しました: {msg}",
+    "txLoadCancelled": "ダウンロードを中断しました。",
+    "txDecoding": "音声をデコード中…",
+    "txDecodeFailed": "このファイルはブラウザでデコードできませんでした。ブラウザが再生できる形式（MP3 / WAV / MP4 / WebM など）のファイルをお試しください。大きな動画は、音声だけのファイルにすると成功しやすくなります。",
+    "txRunning": "文字起こし中… {done}/{total}（{pct}%）",
+    "txDone": "文字起こし完了: {n} 行の字幕を追加しました。",
+    "txCancelled": "中断しました（{n} 行の字幕を追加しました）。",
+    "txFailed": "文字起こしに失敗しました: {msg}",
+    "burnTitle": "字幕を焼き込んで書き出し（端末内）",
+    "burnStart": "焼き込み書き出し",
+    "burnCancel": "中断",
+    "burnInfo": "開いた動画に現在の字幕（第1トラック）を焼き込み、新しい動画ファイルとして書き出します。処理は端末内だけで行われ、動画・音声・字幕が送信されることはありません。書き出しは動画を再生しながら行うため、再生時間とほぼ同じ時間がかかり、その間このタブを開いたままにしてください。出力はブラウザが対応する形式（MP4 または WebM）で、結果全体をメモリに保持するため、長い動画（目安として10分を超えるもの）ではメモリ不足で失敗することがあります。",
+    "burnNeedMedia": "先に「動画/音声を開く」で動画ファイルを選んでください。",
+    "burnNoCues": "字幕がありません。先に字幕を作成または読み込んでください。",
+    "burnUnsupported": "このブラウザは動画の再エンコード（MediaRecorder）に対応していないため、焼き込み書き出しは使えません。字幕ファイル（SRT など）の書き出しは通常どおり使えます。",
+    "burnNoCapture": "このブラウザでは映像の取り込み（canvas.captureStream）に対応していないため、焼き込み書き出しは使えません。",
+    "burnAudioOnly": "このファイルには映像がありません（音声のみ）。焼き込みは動画ファイルでお試しください。",
+    "burnRunning": "焼き込み中… {pct}%（このタブを開いたままにしてください）",
+    "burnDone": "書き出しました: {name}",
+    "burnNoAudio": "※音声を取り込めなかったため、無音の動画になっています。",
+    "burnCancelled": "中断しました（ファイルは書き出していません）。",
+    "burnFailed": "焼き込みに失敗しました: {msg}",
+    "uiLanguage": "UI言語",
+    "appSubtitle": "字幕エディタ",
+    "footerPrinciples": "単一ファイル / 依存ゼロ / ローカルファースト / テレメトリゼロ",
+    "asrLangJa": "日本語",
+    "asrLangEn": "英語",
+    "asrError": "音声認識エラー: {msg}",
+    "subtitleFiles": "字幕ファイル",
+    "issueLevelError": "エラー",
+    "issueLevelWarning": "警告",
+    "issueLevelInfo": "情報",
+    "issueUnknownFormat": "字幕形式を判定できませんでした（SRT / VTT / ASS を想定しています）。",
+    "issueEmptyInput": "入力が空です。",
+    "issueNoTimestamps": "キューのタイムスタンプ（--> 行）が見つかりません。",
+    "issueNoCuesParsed": "形式は {format} のようですが、キューを解析できませんでした。",
+    "issueEndBeforeStart": "キュー {cue}: 終了時刻が開始時刻より後になっていません。",
+    "issueStartBackwards": "キュー {cue}: 開始時刻が前に戻っています。",
+    "issueOverlap": "キュー {cue}: 前のキューと重なっています。",
+    "issueEmptyText": "キュー {cue}: テキストが空です。",
+    "issueLongLine": "キュー {cue}: {line} 行目が長すぎます（{chars} 文字 > 42文字）。",
+    "issueLongDuration": "キュー {cue}: 表示時間が長すぎます（{seconds}秒 > 7秒）。",
+    "modelTiny": "Whisper Tiny（高速・軽量）",
+    "modelBase": "Whisper Base（Tiny より高精度・日本語向き）",
+    "modelSmall": "Whisper Small（Base より高精度）",
+    "modelMedium": "Whisper Medium（Small より高精度・低速）",
+    "modelLargeV3Turbo": "Whisper Large v3 Turbo（最も高精度・大容量）"
+  },
+  "en": {
+    "openSub": "Open subtitles",
+    "openMedia": "Open video/audio",
+    "saveAs": "Format",
+    "save": "Save",
+    "validate": "Validate",
+    "cues": "Subtitle cues",
+    "addCue": "+ Add",
+    "shiftAll": "Shift all",
+    "dictAuto": "Auto-apply dictionary",
+    "dictApply": "Apply dictionary to all cues",
+    "colStart": "Start",
+    "colEnd": "End",
+    "colText": "Text",
+    "dictTitle": "User dictionary",
+    "dictFrom": "Mis-recognized (e.g. nukamiso)",
+    "dictTo": "Correct form",
+    "add": "Add",
+    "media": "Media",
+    "asrStart": "Start voice input",
+    "asrStop": "Stop voice input",
+    "asrUnsupported": "This browser does not support speech recognition. All features remain available via manual input.",
+    "asrNote": "Voice input uses the browser's speech recognition (Web Speech API). In Chrome, your voice is recognized on Google's servers, so with this method audio does leave the device. To keep audio fully on-device, record it to a media file and use \"Transcribe a file (on-device)\" below instead.",
+    "track2": "Translation track (2nd language)",
+    "copyTiming": "Copy timing",
+    "saveTrack2": "Save track 2",
+    "footerNote": "Your data is stored only on this device (see the note in the Media panel for the voice-input exception).",
+    "listening": "Listening…",
+    "split": "Split",
+    "merge": "Merge",
+    "del": "Delete",
+    "noIssues": "No issues found.",
+    "saved": "Saved",
+    "persistFailed": "Auto-save failed (browser storage is unavailable). Please export your work to a file with the Save button.",
+    "restoreFailed": "Saved data could not be loaded; the original data was preserved under a backup key.",
+    "txTitle": "Transcribe a file (on-device)",
+    "txLoad": "Download engine",
+    "txLoaded": "Engine ready",
+    "txStart": "Start transcription",
+    "txCancel": "Cancel",
+    "txInfo": "The engine ({engineSrc}, ~{engineMB} MB) and model ({modelSrc}, ~{modelMB} MB) are downloaded only when you press this button. Audio and subtitle data are never sent anywhere (recognition runs on this device). The model is cached by the browser, so it is not downloaded again next time.",
+    "txNeedMedia": "First choose a file with \"Open video/audio\".",
+    "txLoading": "Downloading engine and model… {pct}%",
+    "txReady": "Ready. Press \"Start transcription\".",
+    "txLoadFailed": "Failed to download the engine: {msg}",
+    "txLoadCancelled": "Download cancelled.",
+    "txDecoding": "Decoding audio…",
+    "txDecodeFailed": "This file could not be decoded by the browser. Please try a file in a format the browser can play (MP3 / WAV / MP4 / WebM, etc.). For large videos, an audio-only file works better.",
+    "txRunning": "Transcribing… {done}/{total} ({pct}%)",
+    "txDone": "Done: added {n} subtitle cues.",
+    "txCancelled": "Cancelled (added {n} subtitle cues).",
+    "txFailed": "Transcription failed: {msg}",
+    "burnTitle": "Burn subtitles into video (on-device)",
+    "burnStart": "Export with burned-in subtitles",
+    "burnCancel": "Cancel",
+    "burnInfo": "Renders the current subtitles (track 1) into the opened video and exports a new video file. Everything happens on this device: the video, audio and subtitles are never sent anywhere. Export plays the video through in real time, so it takes about as long as the video itself; keep this tab open meanwhile. The output format is whichever your browser supports (MP4 or WebM), and the whole result is held in memory, so long videos (as a guide, over about 10 minutes) may fail when memory runs out.",
+    "burnNeedMedia": "First choose a video file with \"Open video/audio\".",
+    "burnNoCues": "There are no subtitles yet. Create or open subtitles first.",
+    "burnUnsupported": "This browser cannot re-encode video (no MediaRecorder), so burned-in export is unavailable. Exporting subtitle files (SRT etc.) works as usual.",
+    "burnNoCapture": "This browser cannot capture canvas video (no canvas.captureStream), so burned-in export is unavailable.",
+    "burnAudioOnly": "This file has no picture (audio only). Burned-in export needs a video file.",
+    "burnRunning": "Burning in… {pct}% (keep this tab open)",
+    "burnDone": "Exported: {name}",
+    "burnNoAudio": "Note: the audio could not be captured, so the exported video is silent.",
+    "burnCancelled": "Cancelled (no file was exported).",
+    "burnFailed": "Burned-in export failed: {msg}",
+    "uiLanguage": "UI language",
+    "appSubtitle": "Subtitle Editor",
+    "footerPrinciples": "Single-file / Zero-dependency / Local-first / Zero-telemetry",
+    "asrLangJa": "Japanese",
+    "asrLangEn": "English",
+    "asrError": "Speech recognition error: {msg}",
+    "subtitleFiles": "Subtitles",
+    "issueLevelError": "error",
+    "issueLevelWarning": "warning",
+    "issueLevelInfo": "info",
+    "issueUnknownFormat": "Could not detect subtitle format (expected SRT, VTT or ASS).",
+    "issueEmptyInput": "Input is empty.",
+    "issueNoTimestamps": "No cue timestamps (--> lines) were found.",
+    "issueNoCuesParsed": "Format looks like {format} but no cues could be parsed.",
+    "issueEndBeforeStart": "Cue {cue}: end time is not after start time.",
+    "issueStartBackwards": "Cue {cue}: start time goes backwards.",
+    "issueOverlap": "Cue {cue}: overlaps the previous cue.",
+    "issueEmptyText": "Cue {cue}: text is empty.",
+    "issueLongLine": "Cue {cue}: line {line} is long ({chars} chars > 42).",
+    "issueLongDuration": "Cue {cue}: duration is long ({seconds}s > 7s).",
+    "modelTiny": "Whisper Tiny (fast, small)",
+    "modelBase": "Whisper Base (more accurate than Tiny, better for Japanese)",
+    "modelSmall": "Whisper Small (more accurate than Base)",
+    "modelMedium": "Whisper Medium (more accurate than Small, slower)",
+    "modelLargeV3Turbo": "Whisper Large v3 Turbo (most accurate, very large)"
+  },
+  "es": {
+    "openSub": "Abrir subtítulos",
+    "openMedia": "Abrir vídeo/audio",
+    "saveAs": "Formato",
+    "save": "Guardar",
+    "validate": "Validar",
+    "cues": "Cues de subtítulos",
+    "addCue": "+ Añadir",
+    "shiftAll": "Desplazar todo",
+    "dictAuto": "Aplicar el diccionario automáticamente",
+    "dictApply": "Aplicar el diccionario a todos los cues",
+    "colStart": "Inicio",
+    "colEnd": "Fin",
+    "colText": "Texto",
+    "dictTitle": "Diccionario de usuario",
+    "dictFrom": "Reconocido incorrectamente (p. ej.: nukamiso)",
+    "dictTo": "Forma correcta",
+    "add": "Añadir",
+    "media": "Multimedia",
+    "asrStart": "Iniciar entrada de voz",
+    "asrStop": "Detener entrada de voz",
+    "asrUnsupported": "Este navegador no admite reconocimiento de voz. Todas las funciones siguen disponibles mediante entrada manual.",
+    "asrNote": "La entrada de voz usa el reconocimiento de voz del navegador (Web Speech API). En Chrome, tu voz se reconoce en los servidores de Google, por lo que con este método el audio sale del dispositivo. Para mantener el audio completamente en el dispositivo, grábalo en un archivo multimedia y usa «Transcribir un archivo (en el dispositivo)» más abajo.",
+    "track2": "Pista de traducción (segundo idioma)",
+    "copyTiming": "Copiar tiempos",
+    "saveTrack2": "Guardar pista 2",
+    "footerNote": "Tus datos se guardan solo en este dispositivo (consulta la nota del panel Multimedia para la excepción de la entrada de voz).",
+    "listening": "Escuchando…",
+    "split": "Dividir",
+    "merge": "Combinar",
+    "del": "Eliminar",
+    "noIssues": "No se encontraron problemas.",
+    "saved": "Guardado",
+    "persistFailed": "Error al guardar automáticamente (el almacenamiento del navegador no está disponible). Exporta tu trabajo a un archivo con el botón Guardar.",
+    "restoreFailed": "No se pudieron cargar los datos guardados; los datos originales se conservaron con una clave de copia de seguridad.",
+    "txTitle": "Transcribir un archivo (en el dispositivo)",
+    "txLoad": "Descargar motor",
+    "txLoaded": "Motor listo",
+    "txStart": "Iniciar transcripción",
+    "txCancel": "Cancelar",
+    "txInfo": "El motor ({engineSrc}, ~{engineMB} MB) y el modelo ({modelSrc}, ~{modelMB} MB) solo se descargan cuando pulsas este botón. Los datos de audio y subtítulos nunca se envían a ningún lugar (el reconocimiento se ejecuta en este dispositivo). El navegador guarda el modelo en caché, por lo que no se descarga de nuevo la próxima vez.",
+    "txNeedMedia": "Primero elige un archivo con «Abrir vídeo/audio».",
+    "txLoading": "Descargando motor y modelo… {pct}%",
+    "txReady": "Listo. Pulsa «Iniciar transcripción».",
+    "txLoadFailed": "Error al descargar el motor: {msg}",
+    "txLoadCancelled": "Descarga cancelada.",
+    "txDecoding": "Descodificando audio…",
+    "txDecodeFailed": "El navegador no pudo descodificar este archivo. Prueba con un archivo en un formato que el navegador pueda reproducir (MP3 / WAV / MP4 / WebM, etc.). Para vídeos grandes, funciona mejor un archivo solo de audio.",
+    "txRunning": "Transcribiendo… {done}/{total} ({pct}%)",
+    "txDone": "Terminado: se añadieron {n} cues de subtítulos.",
+    "txCancelled": "Cancelado (se añadieron {n} cues de subtítulos).",
+    "txFailed": "Error en la transcripción: {msg}",
+    "burnTitle": "Incrustar subtítulos en el vídeo (en el dispositivo)",
+    "burnStart": "Exportar con subtítulos incrustados",
+    "burnCancel": "Cancelar",
+    "burnInfo": "Renderiza los subtítulos actuales (pista 1) en el vídeo abierto y exporta un nuevo archivo de vídeo. Todo ocurre en este dispositivo: el vídeo, el audio y los subtítulos nunca se envían a ningún lugar. La exportación reproduce el vídeo en tiempo real, por lo que tarda aproximadamente lo mismo que el propio vídeo; mantén esta pestaña abierta mientras tanto. El formato de salida es el que admite tu navegador (MP4 o WebM), y todo el resultado se mantiene en memoria, por lo que los vídeos largos (como guía, de más de unos 10 minutos) pueden fallar cuando se agote la memoria.",
+    "burnNeedMedia": "Primero elige un archivo de vídeo con «Abrir vídeo/audio».",
+    "burnNoCues": "Todavía no hay subtítulos. Primero crea o abre subtítulos.",
+    "burnUnsupported": "Este navegador no puede recodificar vídeo (no tiene MediaRecorder), por lo que la exportación con subtítulos incrustados no está disponible. La exportación de archivos de subtítulos (SRT, etc.) funciona como siempre.",
+    "burnNoCapture": "Este navegador no puede capturar vídeo del canvas (no tiene canvas.captureStream), por lo que la exportación con subtítulos incrustados no está disponible.",
+    "burnAudioOnly": "Este archivo no tiene imagen (solo audio). La incrustación necesita un archivo de vídeo.",
+    "burnRunning": "Incrustando… {pct}% (mantén esta pestaña abierta)",
+    "burnDone": "Exportado: {name}",
+    "burnNoAudio": "Nota: no se pudo capturar el audio, por lo que el vídeo exportado no tiene sonido.",
+    "burnCancelled": "Cancelado (no se exportó ningún archivo).",
+    "burnFailed": "Error en la exportación con subtítulos incrustados: {msg}",
+    "uiLanguage": "Idioma de la interfaz",
+    "appSubtitle": "Editor de subtítulos",
+    "footerPrinciples": "Archivo único / Cero dependencias / Local primero / Cero telemetría",
+    "asrLangJa": "Japonés",
+    "asrLangEn": "Inglés",
+    "asrError": "Error de reconocimiento de voz: {msg}",
+    "subtitleFiles": "Subtítulos",
+    "issueLevelError": "error",
+    "issueLevelWarning": "advertencia",
+    "issueLevelInfo": "información",
+    "issueUnknownFormat": "No se pudo detectar el formato de subtítulos (se esperaba SRT, VTT o ASS).",
+    "issueEmptyInput": "La entrada está vacía.",
+    "issueNoTimestamps": "No se encontraron marcas de tiempo de cues (líneas -->).",
+    "issueNoCuesParsed": "El formato parece {format}, pero no se pudo analizar ningún cue.",
+    "issueEndBeforeStart": "Cue {cue}: la hora de fin no es posterior a la hora de inicio.",
+    "issueStartBackwards": "Cue {cue}: la hora de inicio retrocede.",
+    "issueOverlap": "Cue {cue}: se solapa con el cue anterior.",
+    "issueEmptyText": "Cue {cue}: el texto está vacío.",
+    "issueLongLine": "Cue {cue}: la línea {line} es larga ({chars} caracteres > 42).",
+    "issueLongDuration": "Cue {cue}: la duración es larga ({seconds} s > 7 s).",
+    "modelTiny": "Whisper Tiny (rápido, pequeño)",
+    "modelBase": "Whisper Base (más preciso que Tiny, mejor para japonés)",
+    "modelSmall": "Whisper Small (más preciso que Base)",
+    "modelMedium": "Whisper Medium (más preciso que Small, más lento)",
+    "modelLargeV3Turbo": "Whisper Large v3 Turbo (el más preciso, muy grande)"
+  },
+  "de": {
+    "openSub": "Untertitel öffnen",
+    "openMedia": "Video/Audio öffnen",
+    "saveAs": "Format",
+    "save": "Speichern",
+    "validate": "Prüfen",
+    "cues": "Untertitel-Cues",
+    "addCue": "+ Hinzufügen",
+    "shiftAll": "Alle verschieben",
+    "dictAuto": "Wörterbuch automatisch anwenden",
+    "dictApply": "Wörterbuch auf alle Cues anwenden",
+    "colStart": "Start",
+    "colEnd": "Ende",
+    "colText": "Text",
+    "dictTitle": "Benutzerwörterbuch",
+    "dictFrom": "Falsch erkannt (z. B. nukamiso)",
+    "dictTo": "Korrekte Form",
+    "add": "Hinzufügen",
+    "media": "Medien",
+    "asrStart": "Spracheingabe starten",
+    "asrStop": "Spracheingabe stoppen",
+    "asrUnsupported": "Dieser Browser unterstützt keine Spracherkennung. Alle Funktionen bleiben über manuelle Eingabe verfügbar.",
+    "asrNote": "Die Spracheingabe verwendet die Spracherkennung des Browsers (Web Speech API). In Chrome wird deine Stimme auf Googles Servern erkannt; bei dieser Methode verlässt Audio das Gerät also. Um Audio vollständig auf dem Gerät zu halten, nimm es als Mediendatei auf und verwende unten „Datei transkribieren (auf dem Gerät)“.",
+    "track2": "Übersetzungsspur (2. Sprache)",
+    "copyTiming": "Timing kopieren",
+    "saveTrack2": "Spur 2 speichern",
+    "footerNote": "Deine Daten werden nur auf diesem Gerät gespeichert (die Ausnahme bei der Spracheingabe ist im Hinweis im Medienbereich beschrieben).",
+    "listening": "Hört zu…",
+    "split": "Teilen",
+    "merge": "Zusammenführen",
+    "del": "Löschen",
+    "noIssues": "Keine Probleme gefunden.",
+    "saved": "Gespeichert",
+    "persistFailed": "Automatisches Speichern fehlgeschlagen (der Browserspeicher ist nicht verfügbar). Exportiere deine Arbeit mit der Schaltfläche Speichern in eine Datei.",
+    "restoreFailed": "Gespeicherte Daten konnten nicht geladen werden; die ursprünglichen Daten wurden unter einem Sicherungsschlüssel aufbewahrt.",
+    "txTitle": "Datei transkribieren (auf dem Gerät)",
+    "txLoad": "Engine herunterladen",
+    "txLoaded": "Engine bereit",
+    "txStart": "Transkription starten",
+    "txCancel": "Abbrechen",
+    "txInfo": "Die Engine ({engineSrc}, ~{engineMB} MB) und das Modell ({modelSrc}, ~{modelMB} MB) werden nur heruntergeladen, wenn du diese Schaltfläche drückst. Audio- und Untertiteldaten werden niemals irgendwohin gesendet (die Erkennung läuft auf diesem Gerät). Das Modell wird vom Browser zwischengespeichert und beim nächsten Mal nicht erneut heruntergeladen.",
+    "txNeedMedia": "Wähle zuerst eine Datei mit „Video/Audio öffnen“.",
+    "txLoading": "Engine und Modell werden heruntergeladen… {pct}%",
+    "txReady": "Bereit. Drücke „Transkription starten“.",
+    "txLoadFailed": "Engine konnte nicht heruntergeladen werden: {msg}",
+    "txLoadCancelled": "Download abgebrochen.",
+    "txDecoding": "Audio wird dekodiert…",
+    "txDecodeFailed": "Diese Datei konnte vom Browser nicht dekodiert werden. Versuche eine Datei in einem Format, das der Browser wiedergeben kann (MP3 / WAV / MP4 / WebM usw.). Bei großen Videos funktioniert eine reine Audiodatei besser.",
+    "txRunning": "Transkription läuft… {done}/{total} ({pct}%)",
+    "txDone": "Fertig: {n} Untertitel-Cues hinzugefügt.",
+    "txCancelled": "Abgebrochen ({n} Untertitel-Cues hinzugefügt).",
+    "txFailed": "Transkription fehlgeschlagen: {msg}",
+    "burnTitle": "Untertitel in Video einbrennen (auf dem Gerät)",
+    "burnStart": "Mit eingebrannten Untertiteln exportieren",
+    "burnCancel": "Abbrechen",
+    "burnInfo": "Rendert die aktuellen Untertitel (Spur 1) in das geöffnete Video und exportiert eine neue Videodatei. Alles geschieht auf diesem Gerät: Video, Audio und Untertitel werden niemals irgendwohin gesendet. Der Export spielt das Video in Echtzeit ab, dauert daher etwa so lange wie das Video selbst; lasse diesen Tab währenddessen geöffnet. Das Ausgabeformat ist das vom Browser unterstützte Format (MP4 oder WebM), und das gesamte Ergebnis wird im Arbeitsspeicher gehalten. Lange Videos (als Richtwert über etwa 10 Minuten) können daher bei Speichermangel fehlschlagen.",
+    "burnNeedMedia": "Wähle zuerst eine Videodatei mit „Video/Audio öffnen“.",
+    "burnNoCues": "Es gibt noch keine Untertitel. Erstelle oder öffne zuerst Untertitel.",
+    "burnUnsupported": "Dieser Browser kann Video nicht neu kodieren (kein MediaRecorder), daher ist der Export mit eingebrannten Untertiteln nicht verfügbar. Der Export von Untertiteldateien (SRT usw.) funktioniert wie gewohnt.",
+    "burnNoCapture": "Dieser Browser kann Canvas-Video nicht erfassen (kein canvas.captureStream), daher ist der Export mit eingebrannten Untertiteln nicht verfügbar.",
+    "burnAudioOnly": "Diese Datei hat kein Bild (nur Audio). Für das Einbrennen wird eine Videodatei benötigt.",
+    "burnRunning": "Untertitel werden eingebrannt… {pct}% (diesen Tab geöffnet lassen)",
+    "burnDone": "Exportiert: {name}",
+    "burnNoAudio": "Hinweis: Das Audio konnte nicht erfasst werden, daher ist das exportierte Video stumm.",
+    "burnCancelled": "Abgebrochen (es wurde keine Datei exportiert).",
+    "burnFailed": "Export mit eingebrannten Untertiteln fehlgeschlagen: {msg}",
+    "uiLanguage": "Sprache der Benutzeroberfläche",
+    "appSubtitle": "Untertitel-Editor",
+    "footerPrinciples": "Einzeldatei / Null Abhängigkeiten / Lokal zuerst / Null Telemetrie",
+    "asrLangJa": "Japanisch",
+    "asrLangEn": "Englisch",
+    "asrError": "Spracherkennungsfehler: {msg}",
+    "subtitleFiles": "Untertitel",
+    "issueLevelError": "Fehler",
+    "issueLevelWarning": "Warnung",
+    "issueLevelInfo": "Info",
+    "issueUnknownFormat": "Das Untertitelformat konnte nicht erkannt werden (SRT, VTT oder ASS erwartet).",
+    "issueEmptyInput": "Die Eingabe ist leer.",
+    "issueNoTimestamps": "Es wurden keine Cue-Zeitmarken (--> Zeilen) gefunden.",
+    "issueNoCuesParsed": "Das Format sieht wie {format} aus, aber es konnten keine Cues analysiert werden.",
+    "issueEndBeforeStart": "Cue {cue}: Die Endzeit liegt nicht nach der Startzeit.",
+    "issueStartBackwards": "Cue {cue}: Die Startzeit geht zurück.",
+    "issueOverlap": "Cue {cue}: Überschneidet sich mit dem vorherigen Cue.",
+    "issueEmptyText": "Cue {cue}: Der Text ist leer.",
+    "issueLongLine": "Cue {cue}: Zeile {line} ist lang ({chars} Zeichen > 42).",
+    "issueLongDuration": "Cue {cue}: Die Dauer ist lang ({seconds} s > 7 s).",
+    "modelTiny": "Whisper Tiny (schnell, klein)",
+    "modelBase": "Whisper Base (genauer als Tiny, besser für Japanisch)",
+    "modelSmall": "Whisper Small (genauer als Base)",
+    "modelMedium": "Whisper Medium (genauer als Small, langsamer)",
+    "modelLargeV3Turbo": "Whisper Large v3 Turbo (am genauesten, sehr groß)"
+  },
+  "fr": {
+    "openSub": "Ouvrir des sous-titres",
+    "openMedia": "Ouvrir une vidéo/un audio",
+    "saveAs": "Format",
+    "save": "Enregistrer",
+    "validate": "Valider",
+    "cues": "Cues de sous-titres",
+    "addCue": "+ Ajouter",
+    "shiftAll": "Tout décaler",
+    "dictAuto": "Appliquer automatiquement le dictionnaire",
+    "dictApply": "Appliquer le dictionnaire à tous les cues",
+    "colStart": "Début",
+    "colEnd": "Fin",
+    "colText": "Texte",
+    "dictTitle": "Dictionnaire utilisateur",
+    "dictFrom": "Mal reconnu (ex. : nukamiso)",
+    "dictTo": "Forme correcte",
+    "add": "Ajouter",
+    "media": "Média",
+    "asrStart": "Démarrer la saisie vocale",
+    "asrStop": "Arrêter la saisie vocale",
+    "asrUnsupported": "Ce navigateur ne prend pas en charge la reconnaissance vocale. Toutes les fonctionnalités restent disponibles par saisie manuelle.",
+    "asrNote": "La saisie vocale utilise la reconnaissance vocale du navigateur (Web Speech API). Dans Chrome, votre voix est reconnue sur les serveurs de Google ; avec cette méthode, l'audio quitte donc l'appareil. Pour garder l'audio entièrement sur l'appareil, enregistrez-le dans un fichier multimédia et utilisez « Transcrire un fichier (sur l'appareil) » ci-dessous.",
+    "track2": "Piste de traduction (2e langue)",
+    "copyTiming": "Copier le minutage",
+    "saveTrack2": "Enregistrer la piste 2",
+    "footerNote": "Vos données sont stockées uniquement sur cet appareil (voir la note du panneau Média pour l'exception de la saisie vocale).",
+    "listening": "Écoute…",
+    "split": "Diviser",
+    "merge": "Fusionner",
+    "del": "Supprimer",
+    "noIssues": "Aucun problème trouvé.",
+    "saved": "Enregistré",
+    "persistFailed": "Échec de l'enregistrement automatique (le stockage du navigateur est indisponible). Exportez votre travail dans un fichier avec le bouton Enregistrer.",
+    "restoreFailed": "Les données enregistrées n'ont pas pu être chargées ; les données d'origine ont été conservées sous une clé de sauvegarde.",
+    "txTitle": "Transcrire un fichier (sur l'appareil)",
+    "txLoad": "Télécharger le moteur",
+    "txLoaded": "Moteur prêt",
+    "txStart": "Démarrer la transcription",
+    "txCancel": "Annuler",
+    "txInfo": "Le moteur ({engineSrc}, ~{engineMB} Mo) et le modèle ({modelSrc}, ~{modelMB} Mo) ne sont téléchargés que lorsque vous appuyez sur ce bouton. Les données audio et de sous-titres ne sont jamais envoyées nulle part (la reconnaissance s'exécute sur cet appareil). Le modèle est mis en cache par le navigateur et n'est donc pas téléchargé à nouveau la fois suivante.",
+    "txNeedMedia": "Choisissez d'abord un fichier avec « Ouvrir une vidéo/un audio ».",
+    "txLoading": "Téléchargement du moteur et du modèle… {pct}%",
+    "txReady": "Prêt. Appuyez sur « Démarrer la transcription ».",
+    "txLoadFailed": "Échec du téléchargement du moteur : {msg}",
+    "txLoadCancelled": "Téléchargement annulé.",
+    "txDecoding": "Décodage de l'audio…",
+    "txDecodeFailed": "Ce fichier n'a pas pu être décodé par le navigateur. Essayez un fichier dans un format que le navigateur peut lire (MP3 / WAV / MP4 / WebM, etc.). Pour les grandes vidéos, un fichier uniquement audio fonctionne mieux.",
+    "txRunning": "Transcription… {done}/{total} ({pct}%)",
+    "txDone": "Terminé : {n} cues de sous-titres ajoutés.",
+    "txCancelled": "Annulé ({n} cues de sous-titres ajoutés).",
+    "txFailed": "Échec de la transcription : {msg}",
+    "burnTitle": "Incruster les sous-titres dans la vidéo (sur l'appareil)",
+    "burnStart": "Exporter avec sous-titres incrustés",
+    "burnCancel": "Annuler",
+    "burnInfo": "Incruste les sous-titres actuels (piste 1) dans la vidéo ouverte et exporte un nouveau fichier vidéo. Tout se passe sur cet appareil : la vidéo, l'audio et les sous-titres ne sont jamais envoyés nulle part. L'exportation lit la vidéo en temps réel et prend donc environ autant de temps que la vidéo elle-même ; gardez cet onglet ouvert pendant ce temps. Le format de sortie est celui pris en charge par votre navigateur (MP4 ou WebM), et l'ensemble du résultat est conservé en mémoire. Les vidéos longues (à titre indicatif, plus d'environ 10 minutes) peuvent donc échouer par manque de mémoire.",
+    "burnNeedMedia": "Choisissez d'abord un fichier vidéo avec « Ouvrir une vidéo/un audio ».",
+    "burnNoCues": "Il n'y a pas encore de sous-titres. Créez ou ouvrez d'abord des sous-titres.",
+    "burnUnsupported": "Ce navigateur ne peut pas réencoder la vidéo (pas de MediaRecorder), donc l'exportation avec sous-titres incrustés est indisponible. L'exportation de fichiers de sous-titres (SRT, etc.) fonctionne comme d'habitude.",
+    "burnNoCapture": "Ce navigateur ne peut pas capturer la vidéo du canvas (pas de canvas.captureStream), donc l'exportation avec sous-titres incrustés est indisponible.",
+    "burnAudioOnly": "Ce fichier n'a pas d'image (audio uniquement). L'incrustation nécessite un fichier vidéo.",
+    "burnRunning": "Incrustation… {pct}% (gardez cet onglet ouvert)",
+    "burnDone": "Exporté : {name}",
+    "burnNoAudio": "Remarque : l'audio n'a pas pu être capturé, donc la vidéo exportée est muette.",
+    "burnCancelled": "Annulé (aucun fichier n'a été exporté).",
+    "burnFailed": "Échec de l'exportation avec sous-titres incrustés : {msg}",
+    "uiLanguage": "Langue de l'interface",
+    "appSubtitle": "Éditeur de sous-titres",
+    "footerPrinciples": "Fichier unique / Zéro dépendance / Local d'abord / Zéro télémétrie",
+    "asrLangJa": "Japonais",
+    "asrLangEn": "Anglais",
+    "asrError": "Erreur de reconnaissance vocale : {msg}",
+    "subtitleFiles": "Sous-titres",
+    "issueLevelError": "erreur",
+    "issueLevelWarning": "avertissement",
+    "issueLevelInfo": "info",
+    "issueUnknownFormat": "Impossible de détecter le format de sous-titres (SRT, VTT ou ASS attendu).",
+    "issueEmptyInput": "L'entrée est vide.",
+    "issueNoTimestamps": "Aucun horodatage de cue (lignes -->) n'a été trouvé.",
+    "issueNoCuesParsed": "Le format ressemble à {format}, mais aucun cue n'a pu être analysé.",
+    "issueEndBeforeStart": "Cue {cue} : l'heure de fin n'est pas après l'heure de début.",
+    "issueStartBackwards": "Cue {cue} : l'heure de début recule.",
+    "issueOverlap": "Cue {cue} : chevauche le cue précédent.",
+    "issueEmptyText": "Cue {cue} : le texte est vide.",
+    "issueLongLine": "Cue {cue} : la ligne {line} est longue ({chars} caractères > 42).",
+    "issueLongDuration": "Cue {cue} : la durée est longue ({seconds} s > 7 s).",
+    "modelTiny": "Whisper Tiny (rapide, petit)",
+    "modelBase": "Whisper Base (plus précis que Tiny, meilleur pour le japonais)",
+    "modelSmall": "Whisper Small (plus précis que Base)",
+    "modelMedium": "Whisper Medium (plus précis que Small, plus lent)",
+    "modelLargeV3Turbo": "Whisper Large v3 Turbo (le plus précis, très volumineux)"
+  },
+  "pt": {
+    "openSub": "Abrir legendas",
+    "openMedia": "Abrir vídeo/áudio",
+    "saveAs": "Formato",
+    "save": "Guardar",
+    "validate": "Validar",
+    "cues": "Cues de legendas",
+    "addCue": "+ Adicionar",
+    "shiftAll": "Deslocar tudo",
+    "dictAuto": "Aplicar dicionário automaticamente",
+    "dictApply": "Aplicar dicionário a todos os cues",
+    "colStart": "Início",
+    "colEnd": "Fim",
+    "colText": "Texto",
+    "dictTitle": "Dicionário do utilizador",
+    "dictFrom": "Reconhecido incorretamente (ex.: nukamiso)",
+    "dictTo": "Forma correta",
+    "add": "Adicionar",
+    "media": "Multimédia",
+    "asrStart": "Iniciar entrada de voz",
+    "asrStop": "Parar entrada de voz",
+    "asrUnsupported": "Este navegador não suporta reconhecimento de voz. Todas as funcionalidades continuam disponíveis através de entrada manual.",
+    "asrNote": "A entrada de voz usa o reconhecimento de voz do navegador (Web Speech API). No Chrome, a sua voz é reconhecida nos servidores da Google, pelo que, com este método, o áudio sai do dispositivo. Para manter o áudio totalmente no dispositivo, grave-o num ficheiro multimédia e use «Transcrever um ficheiro (no dispositivo)» abaixo.",
+    "track2": "Faixa de tradução (2.º idioma)",
+    "copyTiming": "Copiar tempos",
+    "saveTrack2": "Guardar faixa 2",
+    "footerNote": "Os seus dados são guardados apenas neste dispositivo (consulte a nota no painel Multimédia sobre a exceção da entrada de voz).",
+    "listening": "A ouvir…",
+    "split": "Dividir",
+    "merge": "Unir",
+    "del": "Eliminar",
+    "noIssues": "Nenhum problema encontrado.",
+    "saved": "Guardado",
+    "persistFailed": "Falha ao guardar automaticamente (o armazenamento do navegador não está disponível). Exporte o seu trabalho para um ficheiro com o botão Guardar.",
+    "restoreFailed": "Não foi possível carregar os dados guardados; os dados originais foram preservados numa chave de cópia de segurança.",
+    "txTitle": "Transcrever um ficheiro (no dispositivo)",
+    "txLoad": "Descarregar motor",
+    "txLoaded": "Motor pronto",
+    "txStart": "Iniciar transcrição",
+    "txCancel": "Cancelar",
+    "txInfo": "O motor ({engineSrc}, ~{engineMB} MB) e o modelo ({modelSrc}, ~{modelMB} MB) só são descarregados quando prime este botão. Os dados de áudio e legendas nunca são enviados para lado nenhum (o reconhecimento é executado neste dispositivo). O modelo fica em cache no navegador, pelo que não volta a ser descarregado da próxima vez.",
+    "txNeedMedia": "Primeiro escolha um ficheiro com «Abrir vídeo/áudio».",
+    "txLoading": "A descarregar motor e modelo… {pct}%",
+    "txReady": "Pronto. Prima «Iniciar transcrição».",
+    "txLoadFailed": "Falha ao descarregar o motor: {msg}",
+    "txLoadCancelled": "Descarga cancelada.",
+    "txDecoding": "A descodificar áudio…",
+    "txDecodeFailed": "Não foi possível descodificar este ficheiro no navegador. Experimente um ficheiro num formato que o navegador consiga reproduzir (MP3 / WAV / MP4 / WebM, etc.). Para vídeos grandes, um ficheiro só de áudio funciona melhor.",
+    "txRunning": "A transcrever… {done}/{total} ({pct}%)",
+    "txDone": "Concluído: {n} cues de legendas adicionados.",
+    "txCancelled": "Cancelado ({n} cues de legendas adicionados).",
+    "txFailed": "Falha na transcrição: {msg}",
+    "burnTitle": "Incrustar legendas no vídeo (no dispositivo)",
+    "burnStart": "Exportar com legendas incrustadas",
+    "burnCancel": "Cancelar",
+    "burnInfo": "Renderiza as legendas atuais (faixa 1) no vídeo aberto e exporta um novo ficheiro de vídeo. Tudo acontece neste dispositivo: o vídeo, o áudio e as legendas nunca são enviados para lado nenhum. A exportação reproduz o vídeo em tempo real, por isso demora aproximadamente o mesmo tempo que o próprio vídeo; mantenha este separador aberto entretanto. O formato de saída é o suportado pelo navegador (MP4 ou WebM), e todo o resultado é mantido em memória, pelo que vídeos longos (como guia, mais de cerca de 10 minutos) podem falhar quando a memória se esgotar.",
+    "burnNeedMedia": "Primeiro escolha um ficheiro de vídeo com «Abrir vídeo/áudio».",
+    "burnNoCues": "Ainda não existem legendas. Crie ou abra legendas primeiro.",
+    "burnUnsupported": "Este navegador não consegue recodificar vídeo (sem MediaRecorder), pelo que a exportação com legendas incrustadas não está disponível. A exportação de ficheiros de legendas (SRT, etc.) funciona como habitualmente.",
+    "burnNoCapture": "Este navegador não consegue capturar vídeo do canvas (sem canvas.captureStream), pelo que a exportação com legendas incrustadas não está disponível.",
+    "burnAudioOnly": "Este ficheiro não tem imagem (apenas áudio). A incrustação precisa de um ficheiro de vídeo.",
+    "burnRunning": "A incrustar… {pct}% (mantenha este separador aberto)",
+    "burnDone": "Exportado: {name}",
+    "burnNoAudio": "Nota: não foi possível capturar o áudio, pelo que o vídeo exportado está sem som.",
+    "burnCancelled": "Cancelado (nenhum ficheiro foi exportado).",
+    "burnFailed": "Falha na exportação com legendas incrustadas: {msg}",
+    "uiLanguage": "Idioma da interface",
+    "appSubtitle": "Editor de legendas",
+    "footerPrinciples": "Ficheiro único / Zero dependências / Local primeiro / Zero telemetria",
+    "asrLangJa": "Japonês",
+    "asrLangEn": "Inglês",
+    "asrError": "Erro de reconhecimento de voz: {msg}",
+    "subtitleFiles": "Legendas",
+    "issueLevelError": "erro",
+    "issueLevelWarning": "aviso",
+    "issueLevelInfo": "informação",
+    "issueUnknownFormat": "Não foi possível detetar o formato de legendas (esperado SRT, VTT ou ASS).",
+    "issueEmptyInput": "A entrada está vazia.",
+    "issueNoTimestamps": "Não foram encontradas marcas de tempo de cues (linhas -->).",
+    "issueNoCuesParsed": "O formato parece {format}, mas não foi possível analisar nenhum cue.",
+    "issueEndBeforeStart": "Cue {cue}: a hora de fim não é posterior à hora de início.",
+    "issueStartBackwards": "Cue {cue}: a hora de início recua.",
+    "issueOverlap": "Cue {cue}: sobrepõe-se ao cue anterior.",
+    "issueEmptyText": "Cue {cue}: o texto está vazio.",
+    "issueLongLine": "Cue {cue}: a linha {line} é longa ({chars} caracteres > 42).",
+    "issueLongDuration": "Cue {cue}: a duração é longa ({seconds} s > 7 s).",
+    "modelTiny": "Whisper Tiny (rápido, pequeno)",
+    "modelBase": "Whisper Base (mais preciso que Tiny, melhor para japonês)",
+    "modelSmall": "Whisper Small (mais preciso que Base)",
+    "modelMedium": "Whisper Medium (mais preciso que Small, mais lento)",
+    "modelLargeV3Turbo": "Whisper Large v3 Turbo (o mais preciso, muito grande)"
+  },
+  "ko": {
+    "openSub": "자막 열기",
+    "openMedia": "동영상/오디오 열기",
+    "saveAs": "저장 형식",
+    "save": "저장",
+    "validate": "검증",
+    "cues": "자막 큐",
+    "addCue": "+ 추가",
+    "shiftAll": "전체 이동",
+    "dictAuto": "사전 자동 적용",
+    "dictApply": "모든 큐에 사전 적용",
+    "colStart": "시작",
+    "colEnd": "종료",
+    "colText": "텍스트",
+    "dictTitle": "사용자 사전",
+    "dictFrom": "잘못 인식된 형태(예: nukamiso)",
+    "dictTo": "올바른 표기",
+    "add": "추가",
+    "media": "미디어",
+    "asrStart": "음성 입력 시작",
+    "asrStop": "음성 입력 중지",
+    "asrUnsupported": "이 브라우저는 음성 인식을 지원하지 않습니다. 수동 입력으로 모든 기능을 사용할 수 있습니다.",
+    "asrNote": "음성 입력은 브라우저의 음성 인식(Web Speech API)을 사용합니다. Chrome에서는 음성이 Google 서버에서 인식되므로, 이 방법에서는 오디오가 기기 밖으로 나갑니다. 오디오를 완전히 기기 안에 유지하려면 미디어 파일로 녹음한 뒤 아래의 \"파일 전사(기기 내)\"을 사용하세요.",
+    "track2": "번역 트랙(제2 언어)",
+    "copyTiming": "타이밍 복사",
+    "saveTrack2": "트랙 2 저장",
+    "footerNote": "데이터는 이 기기에만 저장됩니다(음성 입력 예외는 미디어 패널의 안내를 참조하세요).",
+    "listening": "듣는 중…",
+    "split": "분할",
+    "merge": "병합",
+    "del": "삭제",
+    "noIssues": "문제가 발견되지 않았습니다.",
+    "saved": "저장했습니다",
+    "persistFailed": "자동 저장에 실패했습니다(브라우저 저장 공간을 사용할 수 없습니다). 저장 버튼으로 작업 내용을 파일에 내보내세요.",
+    "restoreFailed": "저장된 데이터를 불러오지 못했습니다. 원래 데이터는 백업 키 아래에 보존되었습니다.",
+    "txTitle": "파일 전사(기기 내)",
+    "txLoad": "엔진 다운로드",
+    "txLoaded": "엔진 준비됨",
+    "txStart": "전사 시작",
+    "txCancel": "중단",
+    "txInfo": "엔진({engineSrc}, 약 {engineMB}MB)과 모델({modelSrc}, 약 {modelMB}MB)은 이 버튼을 누를 때만 다운로드됩니다. 오디오와 자막 데이터는 어디에도 전송되지 않습니다(인식은 이 기기에서 실행됩니다). 모델은 브라우저에 캐시되므로 다음에는 다시 다운로드되지 않습니다.",
+    "txNeedMedia": "먼저 \"동영상/오디오 열기\"로 파일을 선택하세요.",
+    "txLoading": "엔진과 모델 다운로드 중… {pct}%",
+    "txReady": "준비되었습니다. \"전사 시작\"을 누르세요.",
+    "txLoadFailed": "엔진을 다운로드하지 못했습니다: {msg}",
+    "txLoadCancelled": "다운로드를 중단했습니다.",
+    "txDecoding": "오디오 디코딩 중…",
+    "txDecodeFailed": "브라우저에서 이 파일을 디코딩할 수 없었습니다. 브라우저가 재생할 수 있는 형식(MP3 / WAV / MP4 / WebM 등)의 파일을 사용해 보세요. 큰 동영상은 오디오만 있는 파일이 더 잘 동작합니다.",
+    "txRunning": "전사 중… {done}/{total}({pct}%)",
+    "txDone": "완료: 자막 큐 {n}개를 추가했습니다.",
+    "txCancelled": "중단했습니다(자막 큐 {n}개를 추가했습니다).",
+    "txFailed": "전사에 실패했습니다: {msg}",
+    "burnTitle": "자막을 영상에 입혀 내보내기(기기 내)",
+    "burnStart": "자막 입힌 영상 내보내기",
+    "burnCancel": "중단",
+    "burnInfo": "현재 자막(트랙 1)을 열린 동영상에 입혀 새 동영상 파일로 내보냅니다. 모든 처리는 이 기기에서만 이루어지며 동영상, 오디오, 자막은 어디에도 전송되지 않습니다. 내보내기는 동영상을 실시간으로 재생하면서 진행되므로 동영상 길이와 거의 같은 시간이 걸리며, 그동안 이 탭을 열어 두어야 합니다. 출력 형식은 브라우저가 지원하는 형식(MP4 또는 WebM)이며 결과 전체를 메모리에 보관하므로, 긴 동영상(기준으로 약 10분 초과)은 메모리 부족으로 실패할 수 있습니다.",
+    "burnNeedMedia": "먼저 \"동영상/오디오 열기\"로 동영상 파일을 선택하세요.",
+    "burnNoCues": "자막이 아직 없습니다. 먼저 자막을 만들거나 열어 주세요.",
+    "burnUnsupported": "이 브라우저는 동영상 재인코딩(MediaRecorder)을 지원하지 않으므로 자막 입힌 내보내기를 사용할 수 없습니다. 자막 파일(SRT 등) 내보내기는 평소처럼 사용할 수 있습니다.",
+    "burnNoCapture": "이 브라우저는 canvas.captureStream을 지원하지 않으므로 자막 입힌 내보내기를 사용할 수 없습니다.",
+    "burnAudioOnly": "이 파일에는 영상이 없습니다(오디오만 있음). 자막 입히기에는 동영상 파일이 필요합니다.",
+    "burnRunning": "자막 입히는 중… {pct}%(이 탭을 열어 두세요)",
+    "burnDone": "내보냈습니다: {name}",
+    "burnNoAudio": "참고: 오디오를 캡처하지 못해 내보낸 동영상에 소리가 없습니다.",
+    "burnCancelled": "중단했습니다(파일은 내보내지 않았습니다).",
+    "burnFailed": "자막 입힌 내보내기에 실패했습니다: {msg}",
+    "uiLanguage": "UI 언어",
+    "appSubtitle": "자막 편집기",
+    "footerPrinciples": "단일 파일 / 의존성 없음 / 로컬 우선 / 텔레메트리 없음",
+    "asrLangJa": "일본어",
+    "asrLangEn": "영어",
+    "asrError": "음성 인식 오류: {msg}",
+    "subtitleFiles": "자막",
+    "issueLevelError": "오류",
+    "issueLevelWarning": "경고",
+    "issueLevelInfo": "정보",
+    "issueUnknownFormat": "자막 형식을 인식할 수 없습니다(SRT, VTT 또는 ASS가 필요합니다).",
+    "issueEmptyInput": "입력이 비어 있습니다.",
+    "issueNoTimestamps": "큐 타임스탬프(--> 줄)를 찾을 수 없습니다.",
+    "issueNoCuesParsed": "형식은 {format}로 보이지만 큐를 해석할 수 없었습니다.",
+    "issueEndBeforeStart": "큐 {cue}: 종료 시각이 시작 시각보다 뒤에 있지 않습니다.",
+    "issueStartBackwards": "큐 {cue}: 시작 시각이 뒤로 돌아갑니다.",
+    "issueOverlap": "큐 {cue}: 이전 큐와 겹칩니다.",
+    "issueEmptyText": "큐 {cue}: 텍스트가 비어 있습니다.",
+    "issueLongLine": "큐 {cue}: {line}행이 깁니다({chars}자 > 42자).",
+    "issueLongDuration": "큐 {cue}: 표시 시간이 깁니다({seconds}초 > 7초).",
+    "modelTiny": "Whisper Tiny(빠름, 작음)",
+    "modelBase": "Whisper Base(Tiny보다 정확, 일본어에 더 적합)",
+    "modelSmall": "Whisper Small(Base보다 정확)",
+    "modelMedium": "Whisper Medium(Small보다 정확, 더 느림)",
+    "modelLargeV3Turbo": "Whisper Large v3 Turbo(가장 정확, 매우 큼)"
+  },
+  "zh-Hans": {
+    "openSub": "打开字幕",
+    "openMedia": "打开视频/音频",
+    "saveAs": "保存格式",
+    "save": "保存",
+    "validate": "验证",
+    "cues": "字幕条目",
+    "addCue": "+ 添加",
+    "shiftAll": "整体平移",
+    "dictAuto": "自动应用词典",
+    "dictApply": "将词典应用到所有字幕条目",
+    "colStart": "开始",
+    "colEnd": "结束",
+    "colText": "文本",
+    "dictTitle": "用户词典",
+    "dictFrom": "误识别（例：nukamiso）",
+    "dictTo": "正确写法",
+    "add": "添加",
+    "media": "媒体",
+    "asrStart": "开始语音输入",
+    "asrStop": "停止语音输入",
+    "asrUnsupported": "此浏览器不支持语音识别。所有功能仍可通过手动输入使用。",
+    "asrNote": "语音输入使用浏览器的语音识别（Web Speech API）。在 Chrome 中，语音会在 Google 的服务器上识别，因此使用此方法时音频会离开设备。若要让音频完全保留在设备上，请先录制为媒体文件，然后使用下方的“从文件转录（设备内）”。",
+    "track2": "翻译轨道（第二语言）",
+    "copyTiming": "复制时间轴",
+    "saveTrack2": "保存第二轨道",
+    "footerNote": "您的数据仅保存于此设备（语音输入的例外请参见媒体栏中的说明）。",
+    "listening": "正在聆听…",
+    "split": "拆分",
+    "merge": "合并",
+    "del": "删除",
+    "noIssues": "未发现问题。",
+    "saved": "已保存",
+    "persistFailed": "自动保存失败（浏览器存储不可用）。请使用“保存”按钮将工作内容导出为文件。",
+    "restoreFailed": "无法读取已保存的数据；原始数据已保存在备份键下。",
+    "txTitle": "从文件转录（设备内）",
+    "txLoad": "下载引擎",
+    "txLoaded": "引擎已就绪",
+    "txStart": "开始转录",
+    "txCancel": "中断",
+    "txInfo": "只有在按下此按钮时，才会下载引擎（{engineSrc}，约 {engineMB}MB）和模型（{modelSrc}，约 {modelMB}MB）。音频和字幕数据绝不会发送到任何地方（识别在此设备上运行）。模型会由浏览器缓存，下次无需重新下载。",
+    "txNeedMedia": "请先通过“打开视频/音频”选择文件。",
+    "txLoading": "正在下载引擎和模型… {pct}%",
+    "txReady": "准备就绪。请按“开始转录”。",
+    "txLoadFailed": "下载引擎失败：{msg}",
+    "txLoadCancelled": "已中断下载。",
+    "txDecoding": "正在解码音频…",
+    "txDecodeFailed": "浏览器无法解码此文件。请尝试浏览器可以播放的格式（MP3 / WAV / MP4 / WebM 等）。对于大型视频，仅含音频的文件更容易成功。",
+    "txRunning": "正在转录… {done}/{total}（{pct}%）",
+    "txDone": "完成：已添加 {n} 条字幕。",
+    "txCancelled": "已中断（已添加 {n} 条字幕）。",
+    "txFailed": "转录失败：{msg}",
+    "burnTitle": "将字幕烧录到视频中并导出（设备内）",
+    "burnStart": "导出烧录字幕的视频",
+    "burnCancel": "中断",
+    "burnInfo": "将当前字幕（第 1 轨道）渲染到已打开的视频中，并导出为新的视频文件。所有处理都仅在此设备上进行，视频、音频和字幕绝不会发送到任何地方。导出会实时播放视频，因此所需时间几乎与视频时长相同；期间请保持此标签页打开。输出格式为浏览器支持的格式（MP4 或 WebM），并且整个结果会保存在内存中，因此较长的视频（参考值为超过约 10 分钟）可能因内存不足而失败。",
+    "burnNeedMedia": "请先通过“打开视频/音频”选择视频文件。",
+    "burnNoCues": "还没有字幕。请先创建或打开字幕。",
+    "burnUnsupported": "此浏览器无法重新编码视频（不支持 MediaRecorder），因此无法导出烧录字幕的视频。字幕文件（SRT 等）的导出仍可正常使用。",
+    "burnNoCapture": "此浏览器无法捕获画布视频（不支持 canvas.captureStream），因此无法导出烧录字幕的视频。",
+    "burnAudioOnly": "此文件没有画面（仅音频）。烧录字幕需要视频文件。",
+    "burnRunning": "正在烧录… {pct}%（请保持此标签页打开）",
+    "burnDone": "已导出：{name}",
+    "burnNoAudio": "注意：无法捕获音频，因此导出的视频没有声音。",
+    "burnCancelled": "已中断（未导出文件）。",
+    "burnFailed": "烧录字幕的视频导出失败：{msg}",
+    "uiLanguage": "界面语言",
+    "appSubtitle": "字幕编辑器",
+    "footerPrinciples": "单文件 / 零依赖 / 本地优先 / 零遥测",
+    "asrLangJa": "日语",
+    "asrLangEn": "英语",
+    "asrError": "语音识别错误：{msg}",
+    "subtitleFiles": "字幕",
+    "issueLevelError": "错误",
+    "issueLevelWarning": "警告",
+    "issueLevelInfo": "信息",
+    "issueUnknownFormat": "无法检测字幕格式（应为 SRT、VTT 或 ASS）。",
+    "issueEmptyInput": "输入为空。",
+    "issueNoTimestamps": "未找到字幕时间戳（--> 行）。",
+    "issueNoCuesParsed": "格式看起来像 {format}，但无法解析任何字幕条目。",
+    "issueEndBeforeStart": "字幕条目 {cue}：结束时间不在开始时间之后。",
+    "issueStartBackwards": "字幕条目 {cue}：开始时间向后倒退。",
+    "issueOverlap": "字幕条目 {cue}：与前一条字幕重叠。",
+    "issueEmptyText": "字幕条目 {cue}：文本为空。",
+    "issueLongLine": "字幕条目 {cue}：第 {line} 行过长（{chars} 个字符 > 42）。",
+    "issueLongDuration": "字幕条目 {cue}：持续时间长（{seconds} 秒 > 7 秒）。",
+    "modelTiny": "Whisper Tiny（快速、小巧）",
+    "modelBase": "Whisper Base（比 Tiny 更准确，更适合日语）",
+    "modelSmall": "Whisper Small（比 Base 更准确）",
+    "modelMedium": "Whisper Medium（比 Small 更准确，速度较慢）",
+    "modelLargeV3Turbo": "Whisper Large v3 Turbo（最准确，体积很大）"
+  }
+};
+  var I18N_META = {
+  "locales": [
+    {
+      "id": "ja",
+      "name": "日本語"
+    },
+    {
+      "id": "en",
+      "name": "English"
+    },
+    {
+      "id": "es",
+      "name": "Español"
+    },
+    {
+      "id": "de",
+      "name": "Deutsch"
+    },
+    {
+      "id": "fr",
+      "name": "Français"
+    },
+    {
+      "id": "pt",
+      "name": "Português"
+    },
+    {
+      "id": "ko",
+      "name": "한국어"
+    },
+    {
+      "id": "zh-Hans",
+      "name": "简体中文"
+    }
+  ]
+};
+  /* ==== NK LOCALES END ==== */
+
   var lang = 'ja';
   function t(k) { return (I18N[lang] && I18N[lang][k]) || I18N.ja[k] || k; }
+  function tf(k, params) {
+    var s = t(k);
+    params = params || {};
+    for (var name in params) s = s.split('{' + name + '}').join(String(params[name]));
+    return s;
+  }
+  function renderUiLanguageSelect() {
+    var sel = document.getElementById('selUiLang');
+    if (!sel || sel.options.length) return;
+    I18N_META.locales.forEach(function (meta) {
+      var o = document.createElement('option');
+      o.value = meta.id;
+      o.textContent = meta.name;
+      sel.appendChild(o);
+    });
+  }
   function applyI18n() {
     document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
     document.querySelectorAll('[data-i18n-ph]').forEach(function (el) { el.placeholder = t(el.getAttribute('data-i18n-ph')); });
-    document.getElementById('btnLang').textContent = lang === 'ja' ? 'EN' : '日本語';
-    document.documentElement.lang = lang === 'ja' ? 'ja' : 'en';
+    var sel = document.getElementById('selUiLang');
+    sel.value = lang;
+    sel.title = t('uiLanguage');
+    sel.setAttribute('aria-label', t('uiLanguage'));
+    document.documentElement.lang = lang;
+    document.title = 'Nukamiso — ' + t('appSubtitle');
   }
 
   var state = { cues: [], cues2: [], current: -1, mediaURL: null, mediaFile: null };
@@ -1030,13 +1760,34 @@ NK.sanitizeState = function (raw) {
   }
 
   /* ---------- issues panel ---------- */
+  var lastIssues = null;
+  function localizedIssueLevel(level) {
+    if (level === 'error') return t('issueLevelError');
+    if (level === 'warning') return t('issueLevelWarning');
+    if (level === 'info') return t('issueLevelInfo');
+    return String(level || '');
+  }
+  function localizedIssueMessage(it) {
+    if (it && it.code && I18N.ja[it.code]) return tf(it.code, it.params || {});
+    return String((it && it.message) || '');
+  }
   function showIssues(issues) {
+    lastIssues = issues || [];
     var box = $('issues');
-    if (!issues || !issues.length) { box.innerHTML = '<span class="info">' + t('noIssues') + '</span>'; return; }
-    box.innerHTML = issues.map(function (it) {
-      return '<div class="' + it.level + '">[' + it.level + '] ' +
-        String(it.message).replace(/</g, '&lt;') + '</div>';
-    }).join('');
+    box.textContent = '';
+    if (!lastIssues.length) {
+      var empty = document.createElement('span');
+      empty.className = 'info';
+      empty.textContent = t('noIssues');
+      box.appendChild(empty);
+      return;
+    }
+    lastIssues.forEach(function (it) {
+      var row = document.createElement('div');
+      row.className = it.level;
+      row.textContent = '[' + localizedIssueLevel(it.level) + '] ' + localizedIssueMessage(it);
+      box.appendChild(row);
+    });
   }
 
   /* ---------- file open / save ---------- */
@@ -1061,7 +1812,7 @@ NK.sanitizeState = function (raw) {
     var isElectron = /Electron\//.test(navigator.userAgent || '');
     var canPicker = typeof window.showSaveFilePicker === 'function' && !isElectron;
     if (canPicker) {
-      var opts = { suggestedName: name, types: [{ description: 'Subtitles', accept: { 'text/plain': ['.' + format] } }] };
+      var opts = { suggestedName: name, types: [{ description: t('subtitleFiles'), accept: { 'text/plain': ['.' + format] } }] };
       window.showSaveFilePicker(opts).then(function (handle) {
         fileHandles[format] = handle;
         return handle.createWritable();
@@ -1131,9 +1882,9 @@ NK.sanitizeState = function (raw) {
     });
     setCues(false, c2);
   });
-  $('btnLang').addEventListener('click', function () {
-    lang = lang === 'ja' ? 'en' : 'ja';
-    applyI18n(); renderAll(); renderTxModels(); txUpdateButtons(); renderBurnInfo(); burnUpdateButtons(); persistSoon();
+  $('selUiLang').addEventListener('change', function () {
+    lang = this.value;
+    applyI18n(); renderAll(); if (lastIssues !== null) showIssues(lastIssues); renderTxModels(); txUpdateButtons(); renderBurnInfo(); burnUpdateButtons(); persistSoon();
   });
 
   /* ---------- media sync: highlight current cue ---------- */
@@ -1196,7 +1947,7 @@ NK.sanitizeState = function (raw) {
       $('btnAsr').querySelector('span').textContent = t('asrStart');
       $('asrStatus').textContent = '';
     };
-    recog.onerror = function (ev) { $('asrStatus').textContent = 'ASR: ' + ev.error; };
+    recog.onerror = function (ev) { $('asrStatus').textContent = tf('asrError', { msg: ev.error }); };
     recog.start();
     recogOn = true;
     $('btnAsr').classList.add('on');
@@ -1211,11 +1962,6 @@ NK.sanitizeState = function (raw) {
      itself is decoded and recognized entirely on this device. */
   var tx = { worker: null, ready: false, readyModel: null, busy: false, loading: false,
              cancel: false, seq: 0, pending: {}, progressByFile: {} };
-  function tf(k, params) {
-    var s = t(k);
-    for (var name in params) s = s.split('{' + name + '}').join(String(params[name]));
-    return s;
-  }
   function txSetStatus(msg) { $('txStatus').textContent = msg || ''; }
   function currentTxModel() { return NK.transcribe.MODELS[Number($('selTxModel').value) || 0]; }
   function renderTxInfo() {
@@ -1232,7 +1978,7 @@ NK.sanitizeState = function (raw) {
     NK.transcribe.MODELS.forEach(function (m, i) {
       var o = document.createElement('option');
       o.value = String(i);
-      o.textContent = (lang === 'ja' ? m.labelJa : m.labelEn) + ' (~' + m.sizeMB + ' MB)';
+      o.textContent = t(m.labelKey) + ' (~' + m.sizeMB + ' MB)';
       sel.appendChild(o);
     });
     if (prev && Number(prev) < NK.transcribe.MODELS.length) sel.value = prev;
@@ -1652,6 +2398,7 @@ NK.sanitizeState = function (raw) {
 
   /* ---------- init ---------- */
   $('verLabel').textContent = 'v' + NK.version;
+  renderUiLanguageSelect();
   restore();
   applyI18n();
   /* renderAll() below touches NK.wave; the waveform module's script block
