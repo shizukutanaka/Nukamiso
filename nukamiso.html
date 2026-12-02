@@ -719,6 +719,7 @@ NK.sanitizeState = function (raw) {
       if (!c || typeof c !== 'object' || Array.isArray(c)) continue;
       if (typeof c.start !== 'number' || typeof c.end !== 'number') continue;
       if (!Number.isFinite(c.start) || !Number.isFinite(c.end)) continue;
+      if (c.start < 0 || c.end < c.start) continue;
       var text = '';
       if (typeof c.text === 'string') text = c.text;
       else if (c.text !== null && c.text !== undefined) text = String(c.text);
