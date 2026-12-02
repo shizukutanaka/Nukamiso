@@ -181,13 +181,17 @@ app.whenReady().then(async () => {
     }
     check('burn status reports the export', await run('document.getElementById("burnStatus").textContent.indexOf("subtitled.") >= 0'));
 
-    /* --- screenshots: Japanese UI, then English UI after language toggle --- */
+    /* --- screenshots: Japanese UI, then English UI after language selection --- */
     fs.mkdirSync(docsDir, { recursive: true });
     const img1 = await win.webContents.capturePage();
     fs.writeFileSync(path.join(docsDir, 'screenshot-editor.png'), img1.toPNG());
-    await run('document.getElementById("btnLang").click()');
+    check('language selector lists 8 locales', await run('(function(){var s=document.getElementById("selUiLang"); return s && s.options.length === 8 && s.options[7].value === "zh-Hans";})()'));
+    await run('(function(){var s=document.getElementById("selUiLang"); s.value="es"; s.dispatchEvent(new Event("change")); return true;})()');
     await new Promise(r => setTimeout(r, 300));
-    check('language toggle switches UI', await run('document.querySelector("header .btn").textContent === "Open subtitles"'));
+    check('language selector switches UI to Spanish', await run('document.getElementById("btnOpenSub").textContent === "Abrir subtítulos" && document.documentElement.lang === "es"'));
+    await run('(function(){var s=document.getElementById("selUiLang"); s.value="en"; s.dispatchEvent(new Event("change")); return true;})()');
+    await new Promise(r => setTimeout(r, 300));
+    check('language selector switches UI to English', await run('document.querySelector("header .btn").textContent === "Open subtitles"'));
     const img2 = await win.webContents.capturePage();
     fs.writeFileSync(path.join(docsDir, 'screenshot-editor-en.png'), img2.toPNG());
     check('screenshots written', fs.statSync(path.join(docsDir, 'screenshot-editor.png')).size > 5000 &&
