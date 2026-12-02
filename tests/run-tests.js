@@ -327,6 +327,12 @@ eq(NK.sanitizeState({ cues: [{ start: true, end: 1, text: 'x' }] }).cues, [], 'c
 eq(NK.sanitizeState({ cues: [{ start: 0, end: Infinity, text: 'x' }] }).cues, [], 'cue with end Infinity dropped');
 eq(NK.sanitizeState({ cues: [{ start: 0, end: NaN, text: 'x' }] }).cues, [], 'cue with end NaN dropped');
 eq(NK.sanitizeState({ cues: [{ start: 0, end: '2' }] }).cues, [], 'cue with string end dropped');
+/* out-of-range cue times dropped, zero-length and normal cues kept */
+eq(NK.sanitizeState({ cues: [{ start: -5000, end: 1000, text: 'neg' }] }).cues, [], 'cue with negative start dropped');
+eq(NK.sanitizeState({ cues: [{ start: 5000, end: 1000, text: 'rev' }] }).cues, [], 'cue with end before start dropped');
+eq(NK.sanitizeState({ cues: [{ start: 1000, end: 1000, text: 'zero' }, { start: 1000, end: 2000, text: 'ok' }] }).cues,
+   [{ start: 1000, end: 1000, text: 'zero' }, { start: 1000, end: 2000, text: 'ok' }],
+   'zero-length and normal cues kept');
 /* dict: null elements and non-string from dropped */
 eq(NK.sanitizeState({
   dict: [null, { from: 1, to: 'x' }, { from: 'a' }, { from: 'a', to: 5 }, { from: 'a', to: 'b' }]
