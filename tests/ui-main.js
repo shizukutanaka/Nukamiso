@@ -185,7 +185,7 @@ app.whenReady().then(async () => {
     fs.mkdirSync(docsDir, { recursive: true });
     const img1 = await win.webContents.capturePage();
     fs.writeFileSync(path.join(docsDir, 'screenshot-editor.png'), img1.toPNG());
-    check('language selector lists 8 locales', await run('(function(){var s=document.getElementById("selUiLang"); return s && s.options.length === 8 && s.options[7].value === "zh-Hans";})()'));
+    check('language selector lists 20 locales', await run('(function(){var s=document.getElementById("selUiLang"); return s && s.options.length === 20 && s.options[19].value === "tr";})()'));
     await run('(function(){var s=document.getElementById("selUiLang"); s.value="es"; s.dispatchEvent(new Event("change")); return true;})()');
     await new Promise(r => setTimeout(r, 300));
     check('language selector switches UI to Spanish', await run('document.getElementById("btnOpenSub").textContent === "Abrir subtítulos" && document.documentElement.lang === "es"'));
