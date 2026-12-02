@@ -301,5 +301,53 @@ eq(lay720.fontPx, 120, 'layout fontPx scales with height (720 * 48/288)');
 const layWrap = BN.layout('abcdefghijklmnopqrstu', 200, 288, fakeMeasure);
 ok(layWrap.lines.length >= 2, 'layout wraps long text to frame width');
 
+/* ---- NK.sanitizeState (restore entry guard) ---- */
+ok(typeof NK.sanitizeState === 'function', 'NK.sanitizeState exists');
+const emptyResult = { cues: [], cues2: [], dict: [], lang: null };
+/* non-object inputs: empty result, never throws */
+for (const nonObj of [null, undefined, 42, 'str', true, NaN, [], [1, 2]]) {
+  let threw = false, r = null;
+  try { r = NK.sanitizeState(nonObj); } catch (e) { threw = true; }
+  ok(!threw, 'sanitizeState never throws for ' + JSON.stringify(nonObj));
+  eq(r, emptyResult, 'sanitizeState non-object input -> empty result (' + JSON.stringify(nonObj) + ')');
+}
+eq(NK.sanitizeState({}), emptyResult, 'sanitizeState empty object -> empty result');
+/* null-element cue dropped, valid cue kept */
+const mixedCues = NK.sanitizeState({
+  cues: [null, { start: 1000, end: 2000, text: 'ok' }]
+});
+eq(mixedCues.cues, [{ start: 1000, end: 2000, text: 'ok' }], 'null cue element dropped, valid cue kept');
+/* string / number cue elements dropped */
+eq(NK.sanitizeState({ cues: ['str', 42, true] }).cues, [], 'string/number/bool cue elements dropped');
+/* non-finite or non-numeric start dropped */
+eq(NK.sanitizeState({ cues: [{ start: Infinity, end: 1, text: 'x' }] }).cues, [], 'cue with start Infinity dropped');
+eq(NK.sanitizeState({ cues: [{ start: NaN, end: 1, text: 'x' }] }).cues, [], 'cue with start NaN dropped');
+eq(NK.sanitizeState({ cues: [{ start: '1000', end: 1, text: 'x' }] }).cues, [], 'cue with string start dropped');
+eq(NK.sanitizeState({ cues: [{ start: true, end: 1, text: 'x' }] }).cues, [], 'cue with boolean start dropped');
+eq(NK.sanitizeState({ cues: [{ start: 0, end: Infinity, text: 'x' }] }).cues, [], 'cue with end Infinity dropped');
+eq(NK.sanitizeState({ cues: [{ start: 0, end: NaN, text: 'x' }] }).cues, [], 'cue with end NaN dropped');
+eq(NK.sanitizeState({ cues: [{ start: 0, end: '2' }] }).cues, [], 'cue with string end dropped');
+/* dict: null elements and non-string from dropped */
+eq(NK.sanitizeState({
+  dict: [null, { from: 1, to: 'x' }, { from: 'a' }, { from: 'a', to: 5 }, { from: 'a', to: 'b' }]
+}).dict, [{ from: 'a', to: 'b' }], 'dict null/non-string entries dropped, valid entry kept');
+/* lang: 'fr' -> null, 'en' kept */
+eq(NK.sanitizeState({ lang: 'fr' }).lang, null, "lang 'fr' -> null");
+eq(NK.sanitizeState({ lang: 'en' }).lang, 'en', "lang 'en' kept");
+eq(NK.sanitizeState({ lang: 'ja' }).lang, 'ja', "lang 'ja' kept");
+eq(NK.sanitizeState({ lang: '' }).lang, null, 'lang empty string -> null');
+/* missing text -> '' */
+eq(NK.sanitizeState({ cues: [{ start: 0, end: 1 }] }).cues, [{ start: 0, end: 1, text: '' }], 'cue without text gets empty string');
+eq(NK.sanitizeState({ cues: [{ start: 0, end: 1, text: null }] }).cues, [{ start: 0, end: 1, text: '' }], 'cue with null text gets empty string');
+eq(NK.sanitizeState({ cues: [{ start: 0, end: 1, text: 7 }] }).cues, [{ start: 0, end: 1, text: '7' }], 'cue with numeric text is String()-coerced');
+/* fresh copies: originals not returned */
+const origCue = { start: 0, end: 1, text: 'x' };
+const origEntry = { from: 'a', to: 'b' };
+const san = NK.sanitizeState({ cues: [origCue], cues2: [origCue], dict: [origEntry] });
+ok(san.cues[0] !== origCue, 'sanitized cue is a fresh object');
+ok(san.dict[0] !== origEntry, 'sanitized dict entry is a fresh object');
+/* non-array cues/cues2/dict -> empty arrays */
+eq(NK.sanitizeState({ cues: 'nope', cues2: 42, dict: {} }), emptyResult, 'non-array fields fall back to empty');
+
 console.log('tests: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
