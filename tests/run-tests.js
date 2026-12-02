@@ -343,10 +343,10 @@ eq(NK.sanitizeState({ lang: 'fr' }).lang, 'fr', "lang 'fr' kept");
 eq(NK.sanitizeState({ lang: 'en' }).lang, 'en', "lang 'en' kept");
 eq(NK.sanitizeState({ lang: 'ja' }).lang, 'ja', "lang 'ja' kept");
 eq(NK.sanitizeState({ lang: '' }).lang, null, 'lang empty string -> null');
-for (const uiLang of ['es', 'de', 'pt', 'ko', 'zh-Hans']) {
+for (const uiLang of ['es', 'de', 'pt', 'ko', 'zh-Hans', 'zh-Hant', 'it', 'ru', 'uk', 'pl', 'nl', 'hi', 'id', 'th', 'vi', 'ar', 'tr']) {
   eq(NK.sanitizeState({ lang: uiLang }).lang, uiLang, 'lang ' + uiLang + ' kept');
 }
-eq(NK.sanitizeState({ lang: 'it' }).lang, null, "lang 'it' -> null");
+eq(NK.sanitizeState({ lang: 'xx' }).lang, null, "lang 'xx' -> null");
 /* missing text -> '' */
 eq(NK.sanitizeState({ cues: [{ start: 0, end: 1 }] }).cues, [{ start: 0, end: 1, text: '' }], 'cue without text gets empty string');
 eq(NK.sanitizeState({ cues: [{ start: 0, end: 1, text: null }] }).cues, [{ start: 0, end: 1, text: '' }], 'cue with null text gets empty string');
@@ -360,10 +360,10 @@ ok(san.dict[0] !== origEntry, 'sanitized dict entry is a fresh object');
 /* non-array cues/cues2/dict -> empty arrays */
 eq(NK.sanitizeState({ cues: 'nope', cues2: 42, dict: {} }), emptyResult, 'non-array fields fall back to empty');
 
-/* ---- locale files and generated bundle (i18n stage 1) ---- */
+/* ---- locale files and generated bundle (i18n stage 2) ---- */
 const localeManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'locales', 'manifest.json'), 'utf8'));
 const localeIds = localeManifest.locales.map(l => l.id);
-eq(localeIds, ['ja', 'en', 'es', 'de', 'fr', 'pt', 'ko', 'zh-Hans'], 'locale manifest lists the 8 stage-1 locales');
+eq(localeIds, ['ja', 'en', 'es', 'de', 'fr', 'pt', 'ko', 'zh-Hans', 'zh-Hant', 'it', 'ru', 'uk', 'pl', 'nl', 'hi', 'id', 'th', 'vi', 'ar', 'tr'], 'locale manifest lists the 20 stage-2 locales');
 const localeData = {};
 for (const id of localeIds) {
   localeData[id] = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'locales', id + '.json'), 'utf8'));
