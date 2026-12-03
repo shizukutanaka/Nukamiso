@@ -38,6 +38,11 @@ eq(NK.time.formatVTT(3723500), '01:02:03.500', 'formatVTT');
 eq(NK.time.formatASS(3723500), '1:02:03.50', 'formatASS');
 eq(NK.time.parseASS('1:02:03.50'), 3723500, 'parseASS round trip');
 ok(isNaN(NK.time.parse('garbage')), 'parse garbage is NaN');
+const hugeHour = '9'.repeat(400);
+ok(isNaN(NK.time.parse(hugeHour + ':00:00,000')), 'parse overflowing hour is NaN');
+ok(isNaN(NK.time.parseASS(hugeHour + ':00:00.00')), 'parseASS overflowing hour is NaN');
+eq(NK.parse.srt('1\n' + hugeHour + ':00:00,000 --> 00:00:01,000\nOverflow\n'), [], 'SRT parser skips overflowing time cue');
+eq(NK.time.parse('100:00:00,000'), 360000000, 'parse large finite hour unchanged');
 for (const ms of [0, 1, 999, 1000, 61001, 3599999, 3600000, 86399999]) {
   eq(NK.time.parse(NK.time.formatSRT(ms)), ms, 'srt time round trip ' + ms);
   eq(NK.time.parseASS(NK.time.formatASS(ms)), Math.round(ms / 10) * 10, 'ass time round trip ' + ms);

@@ -188,7 +188,8 @@ NK.time = {
     if (frac.length === 1) ms = parseInt(frac, 10) * 100;
     else if (frac.length === 2) ms = parseInt(frac, 10) * 10;
     else if (frac.length >= 3) ms = parseInt(frac.slice(0, 3), 10);
-    return ((h * 60 + min) * 60 + sec) * 1000 + ms;
+    var out = ((h * 60 + min) * 60 + sec) * 1000 + ms;
+    return Number.isFinite(out) ? out : NaN;
   },
   formatSRT: function (ms) { return NK.time._fmt(ms, ','); },
   formatVTT: function (ms) { return NK.time._fmt(ms, '.'); },
@@ -212,7 +213,8 @@ NK.time = {
     var m = str.trim().match(/^(\d+):(\d{1,2}):(\d{1,2})\.(\d{1,2})$/);
     if (!m) return NaN;
     var cs = parseInt(m[4].length === 1 ? m[4] + '0' : m[4], 10);
-    return ((parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) * 60 + parseInt(m[3], 10)) * 1000 + cs * 10;
+    var out = ((parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) * 60 + parseInt(m[3], 10)) * 1000 + cs * 10;
+    return Number.isFinite(out) ? out : NaN;
   }
 };
 
