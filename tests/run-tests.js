@@ -364,6 +364,49 @@ ok(san.cues[0] !== origCue, 'sanitized cue is a fresh object');
 ok(san.dict[0] !== origEntry, 'sanitized dict entry is a fresh object');
 /* non-array cues/cues2/dict -> empty arrays */
 eq(NK.sanitizeState({ cues: 'nope', cues2: 42, dict: {} }), emptyResult, 'non-array fields fall back to empty');
+/* count caps: keep the first valid entries, never let invalid entries consume the cap */
+function makeValidCues(n, prefix) {
+  const arr = [];
+  for (let i = 0; i < n; i++) arr.push({ start: i * 1000, end: i * 1000 + 500, text: prefix + i });
+  return arr;
+}
+function makeValidDict(n) {
+  const arr = [];
+  for (let i = 0; i < n; i++) arr.push({ from: 'from' + i, to: 'to' + i });
+  return arr;
+}
+const capCuesInput = makeValidCues(10001, 'c');
+const capCues = NK.sanitizeState({ cues: capCuesInput }).cues;
+eq(capCues.length, 10000, 'cues capped at 10000 entries');
+eq(capCues[0], { start: 0, end: 500, text: 'c0' }, 'cues cap keeps first entry');
+eq(capCues[9999], { start: 9999000, end: 9999500, text: 'c9999' }, 'cues cap keeps entry 10000');
+ok(!capCues.some(c => c.text === 'c10000'), 'cues beyond cap dropped');
+const capCues2Input = makeValidCues(10001, 'c2-');
+const capCues2 = NK.sanitizeState({ cues2: capCues2Input }).cues2;
+eq(capCues2.length, 10000, 'cues2 capped at 10000 entries');
+eq(capCues2[0], { start: 0, end: 500, text: 'c2-0' }, 'cues2 cap keeps first entry');
+eq(capCues2[9999], { start: 9999000, end: 9999500, text: 'c2-9999' }, 'cues2 cap keeps entry 10000');
+ok(!capCues2.some(c => c.text === 'c2-10000'), 'cues2 beyond cap dropped');
+const capDictInput = makeValidDict(1001);
+const capDict = NK.sanitizeState({ dict: capDictInput }).dict;
+eq(capDict.length, 1000, 'dict capped at 1000 entries');
+eq(capDict[0], { from: 'from0', to: 'to0' }, 'dict cap keeps first entry');
+eq(capDict[999], { from: 'from999', to: 'to999' }, 'dict cap keeps entry 1000');
+ok(!capDict.some(d => d.from === 'from1000'), 'dict beyond cap dropped');
+const invalidThenValidCues = [null, { start: 'bad', end: 1, text: 'bad' }, { start: -1, end: 1, text: 'bad' }]
+  .concat(makeValidCues(10001, 'v'));
+const capMixedCues = NK.sanitizeState({ cues: invalidThenValidCues }).cues;
+eq(capMixedCues.length, 10000, 'invalid cue elements do not consume the cap');
+eq(capMixedCues[0], { start: 0, end: 500, text: 'v0' }, 'first valid cue kept after invalid elements');
+eq(capMixedCues[9999], { start: 9999000, end: 9999500, text: 'v9999' }, 'valid cue 10000 kept after invalid elements');
+ok(!capMixedCues.some(c => c.text === 'v10000'), 'valid cue beyond cap dropped after invalid elements');
+const exactCuesInput = makeValidCues(10000, 'exact-c');
+const exactCues2Input = makeValidCues(10000, 'exact-c2-');
+const exactDictInput = makeValidDict(1000);
+const exactCapped = NK.sanitizeState({ cues: exactCuesInput, cues2: exactCues2Input, dict: exactDictInput });
+ok(cueEq(exactCapped.cues, exactCuesInput), 'exactly 10000 cues all kept');
+ok(cueEq(exactCapped.cues2, exactCues2Input), 'exactly 10000 cues2 entries all kept');
+eq(exactCapped.dict, exactDictInput, 'exactly 1000 dict entries all kept');
 
 /* ---- locale files and generated bundle (i18n stage 2) ---- */
 const localeManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'locales', 'manifest.json'), 'utf8'));
