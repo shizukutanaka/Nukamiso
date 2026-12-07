@@ -104,6 +104,17 @@ eq(NK.parse.vtt(vttDoc), [{ start: 1000, end: 2500, text: 'Hello' }], 'parse VTT
 const assDoc = '[Script Info]\nTitle: x\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.50,Default,,0,0,0,,Hello, world\\Nsecond line\n';
 eq(NK.parse.ass(assDoc), [{ start: 1000, end: 2500, text: 'Hello, world\nsecond line' }], 'parse ASS doc (commas in text, \\N)');
 
+const srtNoBlankDoc = '1\n00:00:01,000 --> 00:00:02,000\nfirst\n2\n00:00:03,000 --> 00:00:04,000\nsecond\n';
+eq(NK.parse.srt(srtNoBlankDoc), [{ start: 1000, end: 2000, text: 'first' }, { start: 3000, end: 4000, text: 'second' }], 'parse SRT recovers missing blank cue separators');
+const srtBrokenNoBlankDoc = '1\n00:00:01,000 -->\nbroken\n2\n00:00:03,000 --> 00:00:04,000\nkept\n';
+eq(NK.parse.srt(srtBrokenNoBlankDoc), [{ start: 3000, end: 4000, text: 'kept' }], 'parse SRT keeps valid cue after malformed timing without blank separator');
+const vttNoBlankDoc = 'WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nfirst\n00:00:03.000 --> 00:00:04.000\nsecond\n';
+eq(NK.parse.vtt(vttNoBlankDoc), [{ start: 1000, end: 2000, text: 'first' }, { start: 3000, end: 4000, text: 'second' }], 'parse VTT recovers missing blank cue separators');
+const vttHeaderNoBlankDoc = 'WEBVTT\n00:00:01.000 --> 00:00:02.000\nfirst\n\n00:00:03.000 --> 00:00:04.000\nsecond\n';
+eq(NK.parse.vtt(vttHeaderNoBlankDoc), [{ start: 1000, end: 2000, text: 'first' }, { start: 3000, end: 4000, text: 'second' }], 'parse VTT recovers cue after header missing blank line');
+const srtTimingShapedTextDoc = '1\n00:00:01,000 --> 00:00:04,000\nbefore\n00:00:02,000 --> 00:00:03,000\nafter\n';
+eq(NK.parse.srt(srtTimingShapedTextDoc), [{ start: 1000, end: 4000, text: 'before\n00:00:02,000 --> 00:00:03,000\nafter' }], 'parse SRT keeps unnumbered timing-shaped text lines');
+
 /* detection */
 eq(NK.detectFormat(srtDoc), 'srt', 'detect srt');
 eq(NK.detectFormat(vttDoc), 'vtt', 'detect vtt');

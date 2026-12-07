@@ -281,11 +281,31 @@ function nkDecodeAssText(text) {
   }
   return out;
 }
+function nkIsTimingLine(line) {
+  var idx = String(line).indexOf('-->');
+  if (idx < 0) return false;
+  return !isNaN(NK.time.parse(String(line).slice(0, idx)));
+}
+function nkIsNumericCueId(line) {
+  return /^\s*\d+\s*$/.test(String(line));
+}
+function nkRecoverTimingBreaks(text, requireCueNumbers) {
+  var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+  var out = [];
+  for (var i = 0; i < lines.length; i++) {
+    var line = lines[i];
+    var numberBeforeTiming = nkIsNumericCueId(line) && i + 1 < lines.length && nkIsTimingLine(lines[i + 1]);
+    var unnumberedTiming = nkIsTimingLine(line) && !requireCueNumbers && !(i > 0 && nkIsNumericCueId(lines[i - 1]));
+    if ((numberBeforeTiming || unnumberedTiming) && out.length && out[out.length - 1].trim() !== '') out.push('');
+    out.push(line);
+  }
+  return out.join('\n');
+}
 NK.parse = {
   srt: function (text) {
     var cues = [];
     try {
-      var blocks = String(text).replace(/\r\n?/g, '\n').split(/\n\s*\n/);
+      var blocks = nkRecoverTimingBreaks(text, true).split(/\n\s*\n/);
       for (var i = 0; i < blocks.length; i++) {
         var lines = blocks[i].split('\n').filter(function (l) { return l.trim() !== ''; });
         if (!lines.length) continue;
@@ -305,7 +325,7 @@ NK.parse = {
   vtt: function (text) {
     var cues = [];
     try {
-      var clean = String(text).replace(/\r\n?/g, '\n');
+      var clean = nkRecoverTimingBreaks(text, false);
       var blocks = clean.split(/\n\s*\n/);
       for (var i = 0; i < blocks.length; i++) {
         var block = blocks[i];
