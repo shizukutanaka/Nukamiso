@@ -265,6 +265,16 @@ eq(TX.chunksToCues([{ timestamp: [5, 5], text: 'zero' }], 0, 30000),
    [{ start: 5000, end: 5500, text: 'zero' }], 'chunksToCues enforces minimum cue length');
 eq(TX.chunksToCues([{ timestamp: [29, 45], text: 'over' }], 0, 30000),
    [{ start: 29000, end: 30000, text: 'over' }], 'chunksToCues clamps end to window');
+eq(TX.chunksToCues([{ timestamp: [-1, 2], text: 'overlap' }], 0, 30000),
+   [{ start: 0, end: 2000, text: 'overlap' }], 'chunksToCues clamps start to window');
+eq(TX.chunksToCues([{ timestamp: [35, 36], text: 'after' }], 0, 30000),
+   [], 'chunksToCues drops segment starting after the window');
+eq(TX.chunksToCues([{ timestamp: [30, 31], text: 'edge-after' }], 0, 30000),
+   [], 'chunksToCues drops segment starting at the window end');
+eq(TX.chunksToCues([{ timestamp: [-2, -1], text: 'before' }], 0, 30000),
+   [], 'chunksToCues drops segment ending before the window');
+eq(TX.chunksToCues([{ timestamp: [-1, 0], text: 'edge-before' }], 0, 30000),
+   [], 'chunksToCues drops segment ending at the window start');
 eq(TX.chunksToCues([{ timestamp: [3, 4], text: 'b' }, { timestamp: [1, 2], text: 'a' }], 0, 30000).map(c => c.text),
    ['a', 'b'], 'chunksToCues sorts by start');
 eq(TX.chunksToCues(null, 0, 30000), [], 'chunksToCues null input');
