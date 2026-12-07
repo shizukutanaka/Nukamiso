@@ -229,6 +229,24 @@ NK.detectFormat = function (text) {
 };
 
 /* ---------- parsers: text -> [{start,end,text}] (ms). Never throw. ---------- */
+function nkDecodeVttEntities(text) {
+  return String(text).replace(/&(#x?[0-9a-f]+|amp|lt|gt|quot|apos|nbsp);/gi, function (all, entity) {
+    var e = entity.toLowerCase();
+    if (e === 'amp') return '&';
+    if (e === 'lt') return '<';
+    if (e === 'gt') return '>';
+    if (e === 'quot') return '"';
+    if (e === 'apos') return "'";
+    if (e === 'nbsp') return '\u00a0';
+    if (e.charAt(0) === '#') {
+      var cp = e.charAt(1) === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      if (cp >= 0 && cp <= 0x10ffff) {
+        try { return String.fromCodePoint(cp); } catch (err) { }
+      }
+    }
+    return all;
+  });
+}
 NK.parse = {
   srt: function (text) {
     var cues = [];
@@ -267,8 +285,8 @@ NK.parse = {
         var start = NK.time.parse(parts[0]);
         var end = NK.time.parse((parts[1] || '').trim().split(/\s+/)[0]);
         if (isNaN(start) || isNaN(end)) continue;
-        var body = lines.slice(ti + 1).join('\n')
-          .replace(/<[^>]*>/g, '').trim();
+        var body = nkDecodeVttEntities(lines.slice(ti + 1).join('\n')
+          .replace(/<[^>]*>/g, '')).trim();
         cues.push({ start: start, end: end, text: body });
       }
     } catch (e) { }
@@ -342,6 +360,9 @@ NK.parse = {
 function nkSorted(cues) {
   return (cues || []).slice().sort(function (a, b) { return (a.start - b.start) || (a.end - b.end); });
 }
+function nkEscapeVttText(text) {
+  return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 NK.serialize = {
   srt: function (cues) {
     var cs = nkSorted(cues), out = [];
@@ -357,7 +378,7 @@ NK.serialize = {
     var cs = nkSorted(cues), out = ['WEBVTT', ''];
     for (var i = 0; i < cs.length; i++) {
       out.push(NK.time.formatVTT(cs[i].start) + ' --> ' + NK.time.formatVTT(cs[i].end));
-      out.push(String(cs[i].text || ''));
+      out.push(nkEscapeVttText(cs[i].text || ''));
       out.push('');
     }
     return out.join('\n');
