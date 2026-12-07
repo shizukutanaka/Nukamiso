@@ -247,6 +247,40 @@ function nkDecodeVttEntities(text) {
     return all;
   });
 }
+var NK_ASS_WORD_JOINER = '\u2060';
+function nkDecodeAssText(text) {
+  var src = String(text), out = '', i = 0;
+  while (i < src.length) {
+    var ch = src.charAt(i);
+    if (ch === '\\' && src.charAt(i + 1) === '{' && src.charAt(i + 2) === '}' && /[Nnh]/.test(src.charAt(i + 3))) {
+      out += '\\' + src.charAt(i + 3);
+      i += 4;
+      continue;
+    }
+    if (ch === '\\') {
+      var j = i + 1, wjCount = 0;
+      while (src.charAt(j) === NK_ASS_WORD_JOINER) { wjCount++; j++; }
+      if (wjCount && /[Nnh]/.test(src.charAt(j))) {
+        out += '\\';
+        for (var w = 1; w < wjCount; w++) out += NK_ASS_WORD_JOINER;
+        out += src.charAt(j);
+        i = j + 1;
+        continue;
+      }
+    }
+    if (ch === '{') {
+      var close = src.indexOf('}', i + 1);
+      if (close >= 0) { i = close + 1; continue; }
+      out += src.slice(i);
+      break;
+    }
+    if (ch === '\\' && src.charAt(i + 1) === 'N') { out += '\n'; i += 2; continue; }
+    if (ch === '\\' && src.charAt(i + 1) === 'h') { out += ' '; i += 2; continue; }
+    out += ch;
+    i++;
+  }
+  return out;
+}
 NK.parse = {
   srt: function (text) {
     var cues = [];
@@ -322,10 +356,7 @@ NK.parse = {
         var start = NK.time.parseASS(fields[si]);
         var end = NK.time.parseASS(fields[ei]);
         if (isNaN(start) || isNaN(end)) continue;
-        var body = (fields[ti2] || '')
-          .replace(/\{[^}]*\}/g, '')
-          .replace(/\\N/g, '\n').replace(/\\h/g, ' ')
-          .trim();
+        var body = nkDecodeAssText(fields[ti2] || '').trim();
         cues.push({ start: start, end: end, text: body });
       }
     } catch (e) { }
@@ -363,6 +394,11 @@ function nkSorted(cues) {
 function nkEscapeVttText(text) {
   return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
+function nkEscapeAssText(text) {
+  return String(text).replace(/\r\n?/g, '\n')
+    .replace(/\\(?=(?:\u2060)*[Nnh])/g, '\\' + NK_ASS_WORD_JOINER)
+    .replace(/\n/g, '\\N');
+}
 NK.serialize = {
   srt: function (cues) {
     var cs = nkSorted(cues), out = [];
@@ -399,7 +435,7 @@ NK.serialize = {
     ];
     var out = head.slice();
     for (var i = 0; i < cs.length; i++) {
-      var body = String(cs[i].text || '').replace(/\r\n?/g, '\n').replace(/\n/g, '\\N');
+      var body = nkEscapeAssText(cs[i].text || '');
       out.push('Dialogue: 0,' + NK.time.formatASS(cs[i].start) + ',' + NK.time.formatASS(cs[i].end) +
         ',Default,,0,0,0,,' + body);
     }
