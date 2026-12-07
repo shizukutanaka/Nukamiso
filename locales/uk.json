@@ -78,6 +78,7 @@
   "issueEmptyInput": "Ввід порожній.",
   "issueNoTimestamps": "Мітки часу блоків (рядки -->) не знайдено.",
   "issueNoCuesParsed": "Формат схожий на {format}, але не вдалося розібрати жодного блока.",
+  "issueCuesTruncated": "Імпортовані блоки обрізано до перших {limit} із {total}.",
   "issueEndBeforeStart": "Блок {cue}: час завершення не пізніший за час початку.",
   "issueStartBackwards": "Блок {cue}: час початку йде назад.",
   "issueOverlap": "Блок {cue}: перетинається з попереднім блоком.",

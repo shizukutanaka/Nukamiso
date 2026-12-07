@@ -78,6 +78,7 @@
   "issueEmptyInput": "Dane wejściowe są puste.",
   "issueNoTimestamps": "Nie znaleziono znaczników czasu bloków (wierszy -->).",
   "issueNoCuesParsed": "Format wygląda na {format}, ale nie udało się odczytać żadnego bloku.",
+  "issueCuesTruncated": "Zaimportowane bloki zostały obcięte do pierwszych {limit} z {total} bloków.",
   "issueEndBeforeStart": "Blok {cue}: czas zakończenia nie jest późniejszy niż czas rozpoczęcia.",
   "issueStartBackwards": "Blok {cue}: czas rozpoczęcia cofa się.",
   "issueOverlap": "Blok {cue}: nakłada się na poprzedni blok.",

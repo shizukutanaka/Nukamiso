@@ -78,6 +78,7 @@
   "issueEmptyInput": "Dữ liệu nhập trống.",
   "issueNoTimestamps": "Không tìm thấy mốc thời gian của các đoạn (các dòng -->).",
   "issueNoCuesParsed": "Định dạng có vẻ là {format}, nhưng không thể đọc được đoạn nào.",
+  "issueCuesTruncated": "Các đoạn đã nhập bị cắt chỉ còn {limit} đoạn đầu trong tổng số {total} đoạn.",
   "issueEndBeforeStart": "Đoạn {cue}: thời điểm kết thúc không sau thời điểm bắt đầu.",
   "issueStartBackwards": "Đoạn {cue}: thời điểm bắt đầu bị lùi lại.",
   "issueOverlap": "Đoạn {cue}: chồng lấn với đoạn trước.",

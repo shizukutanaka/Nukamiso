@@ -78,6 +78,7 @@
   "issueEmptyInput": "Girdi boş.",
   "issueNoTimestamps": "Blok zaman damgaları (--> satırları) bulunamadı.",
   "issueNoCuesParsed": "Biçim {format} gibi görünüyor ancak hiçbir blok okunamadı.",
+  "issueCuesTruncated": "İçe aktarılan bloklar, toplam {total} blok içinden ilk {limit} bloğa kırpıldı.",
   "issueEndBeforeStart": "Blok {cue}: bitiş zamanı başlangıç zamanından sonra değil.",
   "issueStartBackwards": "Blok {cue}: başlangıç zamanı geriye gidiyor.",
   "issueOverlap": "Blok {cue}: önceki blokla çakışıyor.",
