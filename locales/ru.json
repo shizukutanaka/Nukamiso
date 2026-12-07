@@ -78,6 +78,7 @@
   "issueEmptyInput": "Ввод пуст.",
   "issueNoTimestamps": "Метки времени блоков (строки -->) не найдены.",
   "issueNoCuesParsed": "Формат похож на {format}, но не удалось разобрать ни одного блока.",
+  "issueCuesTruncated": "Импортированные блоки обрезаны до первых {limit} из {total}.",
   "issueEndBeforeStart": "Блок {cue}: время окончания не позже времени начала.",
   "issueStartBackwards": "Блок {cue}: время начала идёт назад.",
   "issueOverlap": "Блок {cue}: пересекается с предыдущим блоком.",

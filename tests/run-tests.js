@@ -94,6 +94,43 @@ ok(vBad.issues.some(i => i.level === 'error'), 'nkValidate flags end<=start as e
 ok(vBad.issues.some(i => /overlap/.test(i.message)), 'nkValidate flags overlap');
 ok(vBad.issues.some(i => /empty/.test(i.message)), 'nkValidate flags empty text');
 ok(vBad.issues.some(i => /long/.test(i.message)), 'nkValidate flags long line');
+eq(vOk.cues.length, 2, 'nkValidate normal-size import cue count unchanged');
+ok(!vOk.issues.some(i => i.code === 'issueCuesTruncated'), 'normal-size import has no truncation warning');
+
+/* import count cap: exactly 10000 cues are accepted; beyond that, keep the first 10000 and warn */
+function makeImportSrt(n) {
+  const cues = [];
+  for (let i = 0; i < n; i++) cues.push({ start: i * 2000, end: i * 2000 + 1000, text: 'import ' + i });
+  return NK.serialize.srt(cues);
+}
+function makeImportTxt(n) {
+  const lines = [];
+  for (let i = 0; i < n; i++) lines.push('plain ' + i);
+  return lines.join('\n');
+}
+const exactCapImport = NK.nkValidate(makeImportSrt(10000));
+eq(exactCapImport.cues.length, 10000, 'exactly 10000 imported cues all kept');
+eq(exactCapImport.issues, [], 'exactly 10000 imported cues produce no truncation warning');
+const overCapImport = NK.nkValidate(makeImportSrt(10001));
+eq(overCapImport.cues.length, 10000, 'imported cues capped at 10000');
+eq(overCapImport.cues[0].text, 'import 0', 'import cap keeps first cue');
+eq(overCapImport.cues[9999].text, 'import 9999', 'import cap keeps cue 10000');
+ok(!overCapImport.cues.some(c => c.text === 'import 10000'), 'imported cue beyond cap dropped');
+eq(overCapImport.issues.length, 1, 'capped import adds exactly one issue for valid input');
+eq(overCapImport.issues[0].level, 'warning', 'capped import issue is a warning');
+eq(overCapImport.issues[0].code, 'issueCuesTruncated', 'capped import warning code');
+eq(overCapImport.issues[0].params, { limit: 10000, total: 10001 }, 'capped import warning params');
+eq(overCapImport.issues[0].message, 'Imported cues were truncated to the first 10000 of 10001 cues.', 'capped import warning keeps English message');
+const exactTxtCues = NK.parse.txt(makeImportTxt(10000));
+eq(exactTxtCues.length, 10000, 'exactly 10000 plain-text fallback cues all kept');
+const overTxtCues = NK.parse.txt(makeImportTxt(10001));
+eq(overTxtCues.length, 10000, 'plain-text fallback cues capped at 10000');
+eq(overTxtCues[0].text, 'plain 0', 'plain-text fallback cap keeps first line');
+eq(overTxtCues[9999].text, 'plain 9999', 'plain-text fallback cap keeps line 10000');
+const overTxtValidation = NK.nkValidate(makeImportTxt(10001));
+eq(overTxtValidation.format, 'unknown', 'plain-text fallback input remains unknown format');
+eq(overTxtValidation.issues.filter(i => i.code === 'issueCuesTruncated').length, 1, 'plain-text fallback truncation surfaces one warning');
+eq(overTxtValidation.issues.filter(i => i.code === 'issueCuesTruncated')[0].params, { limit: 10000, total: 10001 }, 'plain-text fallback truncation warning params');
 
 /* ---- dictionary ---- */
 const dict = [{ from: 'ぬかみそ', to: '糠味噌' }, { from: '糠', to: 'ぬか' }];
@@ -417,7 +454,7 @@ for (const id of localeIds) {
   localeData[id] = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'locales', id + '.json'), 'utf8'));
 }
 const canonicalLocaleKeys = Object.keys(localeData.ja).sort();
-eq(canonicalLocaleKeys.length, 90, 'canonical ja locale has 90 keys');
+eq(canonicalLocaleKeys.length, 91, 'canonical ja locale has 91 keys');
 for (const id of localeIds) {
   eq(Object.keys(localeData[id]).sort(), canonicalLocaleKeys, 'locale key set matches ja: ' + id);
 }

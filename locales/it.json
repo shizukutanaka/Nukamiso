@@ -78,6 +78,7 @@
   "issueEmptyInput": "L’input è vuoto.",
   "issueNoTimestamps": "Nessun timestamp dei cue (righe -->) trovato.",
   "issueNoCuesParsed": "Il formato sembra {format}, ma non è stato possibile analizzare alcun cue.",
+  "issueCuesTruncated": "I cue importati sono stati troncati ai primi {limit} di {total} cue.",
   "issueEndBeforeStart": "Cue {cue}: l’ora di fine non è successiva all’ora di inizio.",
   "issueStartBackwards": "Cue {cue}: l’ora di inizio va indietro.",
   "issueOverlap": "Cue {cue}: si sovrappone al cue precedente.",

@@ -78,6 +78,7 @@
   "issueEmptyInput": "入力が空です。",
   "issueNoTimestamps": "キューのタイムスタンプ（--> 行）が見つかりません。",
   "issueNoCuesParsed": "形式は {format} のようですが、キューを解析できませんでした。",
+  "issueCuesTruncated": "読み込まれた {total} 件のキューは、先頭 {limit} 件までに切り詰められました。",
   "issueEndBeforeStart": "キュー {cue}: 終了時刻が開始時刻より後になっていません。",
   "issueStartBackwards": "キュー {cue}: 開始時刻が前に戻っています。",
   "issueOverlap": "キュー {cue}: 前のキューと重なっています。",

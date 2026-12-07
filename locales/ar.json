@@ -78,6 +78,7 @@
   "issueEmptyInput": "الإدخال فارغ.",
   "issueNoTimestamps": "لم يتم العثور على طوابع زمنية للمقاطع (أسطر -->).",
   "issueNoCuesParsed": "يبدو أن التنسيق هو {format}، لكن تعذر تحليل أي مقطع.",
+  "issueCuesTruncated": "تم اقتطاع المقاطع المستوردة إلى أول {limit} مقطع من أصل {total}.",
   "issueEndBeforeStart": "المقطع {cue}: وقت الانتهاء ليس بعد وقت البدء.",
   "issueStartBackwards": "المقطع {cue}: وقت البداية يعود إلى الخلف.",
   "issueOverlap": "المقطع {cue}: يتداخل مع المقطع السابق.",
