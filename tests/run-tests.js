@@ -57,6 +57,12 @@ const sample = [
 ok(cueEq(NK.parse.srt(NK.serialize.srt(sample)), sample), 'SRT round trip');
 ok(cueEq(NK.parse.vtt(NK.serialize.vtt(sample)), sample), 'VTT round trip');
 ok(cueEq(NK.parse.ass(NK.serialize.ass(sample)), sample), 'ASS round trip');
+const vttSpecials = [
+  { start: 1000, end: 2500, text: '1 < 2 > 1 & fish &lt;3\nliteral <b> tag' }
+];
+ok(cueEq(NK.parse.vtt(NK.serialize.vtt(vttSpecials)), vttSpecials), 'VTT round trip preserves literal angle brackets and ampersands');
+eq(NK.parse.vtt('WEBVTT\n\n00:01.000 --> 00:02.500\nfish &amp; chips &lt;3\n'),
+   [{ start: 1000, end: 2500, text: 'fish & chips <3' }], 'parse VTT decodes escaped entities');
 /* TXT is a plain line format: a multi-line cue occupies multiple lines,
    so the round trip preserves the sequence of text lines. */
 eq(NK.parse.txt(NK.serialize.txt(sample)).map(c => c.text),
