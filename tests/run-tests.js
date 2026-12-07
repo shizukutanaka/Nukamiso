@@ -43,6 +43,16 @@ ok(isNaN(NK.time.parse(hugeHour + ':00:00,000')), 'parse overflowing hour is NaN
 ok(isNaN(NK.time.parseASS(hugeHour + ':00:00.00')), 'parseASS overflowing hour is NaN');
 eq(NK.parse.srt('1\n' + hugeHour + ':00:00,000 --> 00:00:01,000\nOverflow\n'), [], 'SRT parser skips overflowing time cue');
 eq(NK.time.parse('100:00:00,000'), 360000000, 'parse large finite hour unchanged');
+const impreciseHour = '9'.repeat(12);
+ok(isNaN(NK.time.parse(impreciseHour + ':00:00,000')), 'parse hour beyond exact millisecond range is NaN');
+ok(isNaN(NK.time.parseASS(impreciseHour + ':00:00.00')), 'parseASS hour beyond exact millisecond range is NaN');
+eq(NK.parse.srt('1\n' + impreciseHour + ':00:00,000 --> 00:00:01,000\nImprecise\n'), [], 'SRT parser skips imprecise time cue');
+eq(NK.parse.vtt('WEBVTT\n\n' + impreciseHour + ':00:00.000 --> 00:00:01.000\nImprecise\n'), [], 'VTT parser skips imprecise time cue');
+eq(NK.parse.ass('[Events]\nFormat: Layer, Start, End, Text\nDialogue: 0,' + impreciseHour + ':00:00.00,0:00:01.00,Imprecise\n'), [], 'ASS parser skips imprecise time cue');
+const exactLargeMs = 3599999996400000;
+eq(NK.time.parse('999999999:00:00,000'), exactLargeMs, 'parse safe nine-digit hour unchanged');
+eq(NK.time.parse(NK.time.formatSRT(exactLargeMs)), exactLargeMs, 'large exact SRT time round trip');
+eq(NK.time.parseASS(NK.time.formatASS(exactLargeMs)), exactLargeMs, 'large exact ASS time round trip');
 for (const ms of [0, 1, 999, 1000, 61001, 3599999, 3600000, 86399999]) {
   eq(NK.time.parse(NK.time.formatSRT(ms)), ms, 'srt time round trip ' + ms);
   eq(NK.time.parseASS(NK.time.formatASS(ms)), Math.round(ms / 10) * 10, 'ass time round trip ' + ms);
@@ -419,6 +429,10 @@ eq(NK.sanitizeState({ cues: [{ start: 0, end: '2' }] }).cues, [], 'cue with stri
 /* out-of-range cue times dropped, zero-length and normal cues kept */
 eq(NK.sanitizeState({ cues: [{ start: -5000, end: 1000, text: 'neg' }] }).cues, [], 'cue with negative start dropped');
 eq(NK.sanitizeState({ cues: [{ start: 5000, end: 1000, text: 'rev' }] }).cues, [], 'cue with end before start dropped');
+eq(NK.sanitizeState({ cues: [{ start: Number.MAX_SAFE_INTEGER + 1, end: Number.MAX_SAFE_INTEGER + 10, text: 'unsafe' }] }).cues, [], 'cue beyond exact millisecond range dropped');
+eq(NK.sanitizeState({ cues: [{ start: Number.MAX_SAFE_INTEGER - 1, end: Number.MAX_SAFE_INTEGER, text: 'safe' }] }).cues,
+   [{ start: Number.MAX_SAFE_INTEGER - 1, end: Number.MAX_SAFE_INTEGER, text: 'safe' }],
+   'cue at exact millisecond range boundary kept');
 eq(NK.sanitizeState({ cues: [{ start: 1000, end: 1000, text: 'zero' }, { start: 1000, end: 2000, text: 'ok' }] }).cues,
    [{ start: 1000, end: 1000, text: 'zero' }, { start: 1000, end: 2000, text: 'ok' }],
    'zero-length and normal cues kept');
