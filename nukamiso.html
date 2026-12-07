@@ -618,7 +618,17 @@ NK.transcribe = {
       cues.push({ start: start, end: end, text: text });
     }
     cues.sort(function (a, b) { return (a.start - b.start) || (a.end - b.end); });
-    return cues;
+    var out = [];
+    for (var j = 0; j < cues.length; j++) {
+      var cue = cues[j];
+      var prev = out[out.length - 1];
+      if (prev && cue.start < prev.end) {
+        if (cue.end <= prev.end) continue;
+        cue = { start: prev.end, end: cue.end, text: cue.text };
+      }
+      out.push(cue);
+    }
+    return out;
   },
   /* Map the UI language select values to Whisper language names.
      Returns undefined for anything else (Whisper then auto-detects). */

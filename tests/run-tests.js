@@ -281,6 +281,19 @@ eq(TX.chunksToCues(null, 0, 30000), [], 'chunksToCues null input');
 eq(TX.chunksToCues(undefined), [], 'chunksToCues undefined input');
 eq(TX.chunksToCues([{ text: 'no ts' }, { timestamp: ['x', 'y'], text: 'bad' }, null, 42], 0, 30000),
    [], 'chunksToCues skips malformed segments without throwing');
+eq(TX.chunksToCues([{ timestamp: [0, 1], text: 'a' }, { timestamp: [0.5, 1.5], text: 'b' }], 0, 30000),
+   [{ start: 0, end: 1000, text: 'a' }, { start: 1000, end: 1500, text: 'b' }],
+   'chunksToCues resolves overlap using first cue precedence');
+eq(TX.chunksToCues([{ timestamp: [0, 2], text: 'a' }, { timestamp: [0.5, 1], text: 'nested' }, { timestamp: [1.5, 2.5], text: 'tail' }], 0, 30000),
+   [{ start: 0, end: 2000, text: 'a' }, { start: 2000, end: 2500, text: 'tail' }],
+   'chunksToCues drops fully hidden nested cue and keeps visible tail');
+eq(TX.chunksToCues([{ timestamp: [0, 1], text: 'a' }, { timestamp: [0, 1], text: 'duplicate' }], 0, 30000),
+   [{ start: 0, end: 1000, text: 'a' }], 'chunksToCues drops fully hidden duplicate cue');
+eq(TX.chunksToCues([{ timestamp: [0.1, 0.1], text: 'noise' }, { timestamp: [0.25, 1], text: 'speech' }], 0, 30000),
+   [{ start: 100, end: 600, text: 'noise' }, { start: 600, end: 1000, text: 'speech' }],
+   'chunksToCues zero-length extension cannot hide following cue');
+const overlapFreeCues = TX.chunksToCues([{ timestamp: [0, 1], text: 'a' }, { timestamp: [0.5, 1.5], text: 'b' }], 0, 30000);
+eq(NK.validateCues(overlapFreeCues), [], 'chunksToCues overlap-normalized output validates clean');
 
 /* language mapping */
 eq(TX.languageName('ja-JP'), 'japanese', 'languageName ja');
