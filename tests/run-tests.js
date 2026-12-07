@@ -57,6 +57,23 @@ const sample = [
 ok(cueEq(NK.parse.srt(NK.serialize.srt(sample)), sample), 'SRT round trip');
 ok(cueEq(NK.parse.vtt(NK.serialize.vtt(sample)), sample), 'VTT round trip');
 ok(cueEq(NK.parse.ass(NK.serialize.ass(sample)), sample), 'ASS round trip');
+const assLiteralControls = [
+  { start: 1000, end: 2500, text: 'literal \\N and \\h and \\n\nactual newline' }
+];
+ok(cueEq(NK.parse.ass(NK.serialize.ass(assLiteralControls)), assLiteralControls), 'ASS round trip preserves literal control sequences');
+const assControlOut = NK.serialize.ass([{ start: 1000, end: 2500, text: 'x \\N\ny \\h z \\n' }]);
+const wj = '\u2060';
+ok(assControlOut.indexOf('x \\' + wj + 'N\\Ny \\' + wj + 'h z \\' + wj + 'n') >= 0, 'ASS serializer escapes literal control sequences separately from real newlines');
+const assControlDoc = '[Script Info]\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.50,Default,,0,0,0,,A \\' + wj + 'N B\\' + wj + 'h C\\ND\\hE\n';
+eq(NK.parse.ass(assControlDoc), [{ start: 1000, end: 2500, text: 'A \\N B\\h C\nD E' }], 'parse ASS keeps escaped literal controls and decodes real controls');
+const assLegacyControlDoc = '[Script Info]\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.50,Default,,0,0,0,,A \\{}N B\\{}h\n';
+eq(NK.parse.ass(assLegacyControlDoc), [{ start: 1000, end: 2500, text: 'A \\N B\\h' }], 'parse ASS keeps legacy empty-block escaped literal controls');
+const assExistingWordJoiner = [
+  { start: 1000, end: 2500, text: 'literal \\' + wj + 'N already' }
+];
+ok(cueEq(NK.parse.ass(NK.serialize.ass(assExistingWordJoiner)), assExistingWordJoiner), 'ASS round trip preserves a pre-existing word joiner in literal controls');
+const assOverrideDoc = '[Script Info]\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.50,Default,,0,0,0,,{\\pos(1,2)}Hello{\\i0} world\n';
+eq(NK.parse.ass(assOverrideDoc), [{ start: 1000, end: 2500, text: 'Hello world' }], 'parse ASS still strips override blocks');
 const vttSpecials = [
   { start: 1000, end: 2500, text: '1 < 2 > 1 & fish &lt;3\nliteral <b> tag' }
 ];
@@ -161,7 +178,7 @@ function mulberry32(seed) {
   };
 }
 const rand = mulberry32(20261115);
-const words = ['hello', 'world', '糠味噌', 'subtitle', 'テスト', 'a,b', 'x --> y', '{\\pos(1,2)}tag', 'line', '🎙', ''];
+const words = ['hello', 'world', '糠味噌', 'subtitle', 'テスト', 'a,b', 'x --> y', '{\\pos(1,2)}tag', '\\N', '\\h', '\\' + wj + 'N', 'line', '🎙', ''];
 function randText() {
   /* Real cue text never contains blank lines (SRT/VTT cannot represent them),
      so generate 1-2 non-empty lines. */
