@@ -3012,6 +3012,17 @@ NK.sanitizeState = function (raw) {
     inp.type = 'text'; inp.className = 'tc ' + (cls || ''); inp.value = NK.time.formatSRT(val);
     return inp;
   }
+  function commitTimeInput(inp, cue, prop) {
+    var v = NK.time.parse(inp.value);
+    if (isNaN(v)) return false;
+    cue[prop] = v;
+    inp.value = NK.time.formatSRT(v);
+    persistSoon();
+    return true;
+  }
+  function isHistoryInput(ev) {
+    return ev && (ev.inputType === 'historyUndo' || ev.inputType === 'historyRedo');
+  }
   function renderCues(tbody, cues, isMain) {
     tbody.innerHTML = '';
     cues.forEach(function (cue, i) {
@@ -3021,12 +3032,18 @@ NK.sanitizeState = function (raw) {
           tdT = document.createElement('td'), tdB = document.createElement('td');
       var inS = tcInput(cue.start), inE = tcInput(cue.end);
       inS.addEventListener('change', function () {
-        var v = NK.time.parse(inS.value); if (!isNaN(v)) { cue.start = v; persistSoon(); }
+        commitTimeInput(inS, cue, 'start');
         inS.value = NK.time.formatSRT(cue.start);
       });
+      inS.addEventListener('input', function (ev) {
+        if (isHistoryInput(ev)) commitTimeInput(inS, cue, 'start');
+      });
       inE.addEventListener('change', function () {
-        var v = NK.time.parse(inE.value); if (!isNaN(v)) { cue.end = v; persistSoon(); }
+        commitTimeInput(inE, cue, 'end');
         inE.value = NK.time.formatSRT(cue.end);
+      });
+      inE.addEventListener('input', function (ev) {
+        if (isHistoryInput(ev)) commitTimeInput(inE, cue, 'end');
       });
       var ta = document.createElement('textarea');
       ta.value = cue.text || '';
