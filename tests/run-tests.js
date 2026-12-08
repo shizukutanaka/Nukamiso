@@ -638,6 +638,75 @@ endTimeInput.value = '00:00:02,000';
 timeUndoHarness.fire(endTimeInput, 'input', { inputType: 'historyUndo' });
 eq(timeUndoHarness.state.cues[0].end, 2000, 'native undo in end time input commits without blur');
 
+/* ---- dictionary bulk-apply UI regression harness ---- */
+const fileSubSection = html.match(/\$\('fileSub'\)\.addEventListener\('change', function \(\) \{[\s\S]*?\n  \}\);/);
+const dictApplySection = html.match(/\$\('btnDictApply'\)\.addEventListener\('click', function \(\) \{[\s\S]*?\n  \}\);/);
+const importIssuesHelperSection = html.match(/  function showImportIssuesForCues\(importIssues, cues\) \{[\s\S]*?\n  \}\n/);
+ok(!!fileSubSection, 'subtitle import handler section found in UI script');
+ok(!!dictApplySection, 'dictionary apply handler section found in UI script');
+ok(!!importIssuesHelperSection, 'import issue revalidation helper found in UI script');
+function makeDictImportHarness(documentText) {
+  const body = `
+    var captured = { cues: null, issues: null, isMain: null, format: null };
+    var elements = { chkDictAuto: { checked: true }, selFormat: { value: 'srt' } };
+    var fileSub = {
+      files: [{ text: function () { return { then: function (fn) { fn(documentText); } }; } }],
+      value: 'fixture.srt', listeners: {},
+      addEventListener: function (type, fn) { this.listeners[type] = fn; }
+    };
+    var $ = function (id) { return id === 'fileSub' ? fileSub : elements[id]; };
+    function setCues(isMain, cues) { captured.isMain = isMain; captured.cues = cues; }
+    function showIssues(issues) { captured.issues = issues; }
+  ` + (importIssuesHelperSection ? importIssuesHelperSection[0] : '') + (fileSubSection ? fileSubSection[0] : '') + `
+    fileSub.listeners.change.call(fileSub);
+    captured.format = elements.selFormat.value;
+    return captured;
+  `;
+  return (new Function('NK', 'documentText', body))(NK, documentText);
+}
+const savedDictEntries = NK.dict.entries;
+NK.dict.entries = [{ from: '0', to: 'X' }, { from: 'WEBVTT', to: 'BROKEN' }, { from: 'remove me', to: '' }];
+const dictImportHarness = makeDictImportHarness('1\n00:00:01,000 --> 00:00:02,500\nremove me\n\n2\n00:00:03,000 --> 00:00:04,000\nbody text\n');
+eq(dictImportHarness.cues, [
+  { start: 1000, end: 2500, text: '' },
+  { start: 3000, end: 4000, text: 'body text' }
+], 'auto dictionary import changes only cue text and keeps empty cue rows');
+ok(dictImportHarness.issues && dictImportHarness.issues.some(i => i.code === 'issueEmptyText' && i.cue === 0),
+   'auto dictionary import surfaces a cue emptied by replacement');
+const dictImportVttHarness = makeDictImportHarness('WEBVTT\n\n00:00:01.000 --> 00:00:02.500\nremove me\n');
+eq(dictImportVttHarness.cues, [{ start: 1000, end: 2500, text: '' }],
+   'auto dictionary import leaves VTT header and timing lines outside replacement scope');
+const dictImportUnknownHarness = makeDictImportHarness('remove me\n');
+ok(dictImportUnknownHarness.issues && dictImportUnknownHarness.issues.some(i => i.code === 'issueUnknownFormat'),
+   'post-replacement import revalidation keeps document-level issues');
+ok(dictImportUnknownHarness.issues && dictImportUnknownHarness.issues.some(i => i.code === 'issueEmptyText'),
+   'post-replacement import revalidation also applies to plain-text fallback cues');
+function makeDictApplyHarness() {
+  const body = `
+    var state = { cues: [{ start: 1000, end: 2500, text: 'remove me' }, { start: 3000, end: 4000, text: 'body text' }] };
+    var captured = { cues: null, issues: null, isMain: null };
+    var btnDictApply = {
+      listeners: {},
+      addEventListener: function (type, fn) { this.listeners[type] = fn; }
+    };
+    var $ = function (id) { return id === 'btnDictApply' ? btnDictApply : null; };
+    function setCues(isMain, cues) { captured.isMain = isMain; captured.cues = cues; }
+    function showIssues(issues) { captured.issues = issues; }
+  ` + (dictApplySection ? dictApplySection[0] : '') + `
+    btnDictApply.listeners.click();
+    return captured;
+  `;
+  return (new Function('NK', 'state', body))(NK);
+}
+const dictApplyHarness = makeDictApplyHarness();
+eq(dictApplyHarness.cues, [
+  { start: 1000, end: 2500, text: '' },
+  { start: 3000, end: 4000, text: 'body text' }
+], 'manual dictionary apply changes only cue text and keeps empty cue rows');
+ok(dictApplyHarness.issues && dictApplyHarness.issues.some(i => i.code === 'issueEmptyText' && i.cue === 0),
+   'manual dictionary apply surfaces a cue emptied by replacement');
+NK.dict.entries = savedDictEntries;
+
 /* ---- locale files and generated bundle (i18n stage 2) ---- */
 const localeManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'locales', 'manifest.json'), 'utf8'));
 const localeIds = localeManifest.locales.map(l => l.id);
