@@ -621,9 +621,13 @@ NK.cues = {
     var out = (cues || []).slice();
     if (index < 0 || index >= out.length - 1) return out;
     var a = out[index], b = out[index + 1];
+    var first = a, second = b;
+    if (b.start < a.start) {
+      first = b; second = a;
+    }
     out.splice(index, 2, {
       start: Math.min(a.start, b.start), end: Math.max(a.end, b.end),
-      text: (String(a.text || '') + '\n' + String(b.text || '')).replace(/^\n|\n$/g, '')
+      text: (String(first.text || '') + '\n' + String(second.text || '')).replace(/^\n|\n$/g, '')
     });
     return out;
   }

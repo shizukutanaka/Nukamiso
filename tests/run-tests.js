@@ -198,6 +198,16 @@ const sp = NK.cues.split([{ start: 0, end: 4000, text: 'a\nb' }], 0);
 eq(sp, [{ start: 0, end: 2000, text: 'a' }, { start: 2000, end: 4000, text: 'b' }], 'split at newline');
 const mg = NK.cues.merge(sp, 0);
 eq(mg, [{ start: 0, end: 4000, text: 'a\nb' }], 'merge rejoins');
+const reverseMerged = NK.cues.merge([
+  { start: 3000, end: 4000, text: 'later' },
+  { start: 1000, end: 2000, text: 'earlier' }
+], 0);
+eq(reverseMerged, [{ start: 1000, end: 4000, text: 'earlier\nlater' }], 'merge orders text chronologically when rows are out of order');
+const reverseResplit = NK.cues.split(reverseMerged, 0);
+eq(reverseResplit, [
+  { start: 1000, end: 2500, text: 'earlier' },
+  { start: 2500, end: 4000, text: 'later' }
+], 'split after out-of-order merge keeps text in chronological time order');
 
 /* ---- fuzz: parsers never throw, round trips hold (seeded, deterministic) ---- */
 function mulberry32(seed) {
