@@ -184,6 +184,16 @@ eq(NK.dict.apply('unchanged', []), 'unchanged', 'dict empty entries');
 
 /* ---- cue ops ---- */
 eq(NK.cues.shift([{ start: 1000, end: 2000, text: 'a' }], -1500), [{ start: 0, end: 500, text: 'a' }], 'shift clamps at 0');
+const shiftEdgeCue = [{ start: 1000, end: 2000, text: 'a' }];
+eq(NK.cues.shift(shiftEdgeCue, Infinity), shiftEdgeCue, 'shift +Infinity is a no-op');
+eq(NK.cues.shift(shiftEdgeCue, -Infinity), shiftEdgeCue, 'shift -Infinity is a no-op');
+eq(NK.cues.shift(shiftEdgeCue, NaN), shiftEdgeCue, 'shift NaN is a no-op');
+eq(NK.cues.shift([{ start: Number.MAX_SAFE_INTEGER - 100, end: Number.MAX_SAFE_INTEGER - 50, text: 'edge' }], 1000),
+   [{ start: Number.MAX_SAFE_INTEGER, end: Number.MAX_SAFE_INTEGER, text: 'edge' }],
+   'shift clamps at exact millisecond upper bound');
+const hugePositiveShift = NK.cues.shift(shiftEdgeCue, 1e308);
+eq(NK.sanitizeState(JSON.parse(JSON.stringify({ cues: hugePositiveShift }))).cues, hugePositiveShift,
+   'huge positive shift survives persistence sanitizing instead of silently dropping cues');
 const sp = NK.cues.split([{ start: 0, end: 4000, text: 'a\nb' }], 0);
 eq(sp, [{ start: 0, end: 2000, text: 'a' }, { start: 2000, end: 4000, text: 'b' }], 'split at newline');
 const mg = NK.cues.merge(sp, 0);
