@@ -3121,6 +3121,10 @@ NK.sanitizeState = function (raw) {
       box.appendChild(row);
     });
   }
+  function showImportIssuesForCues(importIssues, cues) {
+    var documentIssues = (importIssues || []).filter(function (it) { return !it || typeof it.cue !== 'number'; });
+    showIssues(documentIssues.concat(NK.validateCues(cues)));
+  }
 
   /* ---------- file open / save ---------- */
   var fileHandles = {};
@@ -3163,9 +3167,11 @@ NK.sanitizeState = function (raw) {
     f.text().then(function (text) {
       var v = NK.nkValidate(text);
       var cues = v.cues.length ? v.cues : NK.parse.txt(text);
-      if ($('chkDictAuto').checked) cues = NK.dict.applyToCues(cues);
+      var applyDict = $('chkDictAuto').checked && NK.dict.entries.length > 0;
+      if (applyDict) cues = NK.dict.applyToCues(cues);
       setCues(true, cues);
-      showIssues(v.issues);
+      if (applyDict) showImportIssuesForCues(v.issues, cues);
+      else showIssues(v.issues);
       if (v.format !== 'unknown') $('selFormat').value = v.format;
     });
     this.value = '';
@@ -3200,7 +3206,9 @@ NK.sanitizeState = function (raw) {
     setCues(true, NK.cues.shift(state.cues, Math.round(sec * 1000)));
   });
   $('btnDictApply').addEventListener('click', function () {
-    setCues(true, NK.dict.applyToCues(state.cues));
+    var cues = NK.dict.applyToCues(state.cues);
+    setCues(true, cues);
+    showIssues(NK.validateCues(cues));
   });
   $('btnDictAdd').addEventListener('click', function () {
     var from = $('dictFrom').value.trim(), to = $('dictTo').value;
