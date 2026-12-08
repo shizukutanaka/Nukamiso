@@ -580,6 +580,64 @@ const badFormatHarness = makePersistenceHarness(JSON.stringify({ cues: [], forma
 badFormatHarness.restore();
 eq(badFormatHarness.elements.selFormat.value, 'srt', 'invalid saved format leaves the default format unchanged');
 
+/* ---- cue table time-input undo/redo regression harness ---- */
+const cueTableSection = html.match(/\/\* ---------- cue tables ---------- \*\/[\s\S]*?\/\* ---------- dictionary UI ---------- \*\//);
+ok(!!cueTableSection, 'cue table section found in UI script');
+function makeFakeElement(tag) {
+  const el = {
+    tagName: String(tag).toUpperCase(), children: [], listeners: {}, style: {},
+    className: '', type: '', value: '', textContent: '', disabled: false,
+    appendChild: function (child) { this.children.push(child); child.parentNode = this; return child; },
+    addEventListener: function (type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
+  };
+  Object.defineProperty(el, 'innerHTML', {
+    get: function () { return ''; },
+    set: function (v) { if (v === '') this.children = []; else throw new Error('fake DOM only supports clearing innerHTML'); }
+  });
+  return el;
+}
+function makeCueTableHarness() {
+  const body = `
+    var state = { cues: [{ start: 1000, end: 2000, text: 'alpha' }], cues2: [], current: -1 };
+    var mediaEl = { duration: 0 };
+    var elements = { cueBody: makeElement('tbody'), cueBody2: makeElement('tbody') };
+    var $ = function (id) { return elements[id]; };
+    var document = { createElement: function (tag) { return makeElement(tag); } };
+    var persistCount = 0;
+    function persistSoon() { persistCount++; }
+    function t(k) { return k; }
+  ` + (cueTableSection ? cueTableSection[0] : '') + `
+    function fire(el, type, props) {
+      var ev = props || {}; ev.type = type; ev.target = el;
+      (el.listeners[type] || []).forEach(function (fn) { fn(ev); });
+    }
+    renderCues(elements.cueBody, state.cues, true);
+    return { state: state, tbody: elements.cueBody, fire: fire, persistCount: function () { return persistCount; } };
+  `;
+  return (new Function('NK', 'makeElement', body))(NK, makeFakeElement);
+}
+const timeUndoHarness = makeCueTableHarness();
+const timeUndoRow = timeUndoHarness.tbody.children[0];
+const startTimeInput = timeUndoRow.children[0].children[0];
+const endTimeInput = timeUndoRow.children[1].children[0];
+startTimeInput.value = '00:00:01,500';
+timeUndoHarness.fire(startTimeInput, 'change');
+eq(timeUndoHarness.state.cues[0].start, 1500, 'time change commits start time baseline');
+startTimeInput.value = '00:00:01,000';
+timeUndoHarness.fire(startTimeInput, 'input', { inputType: 'historyUndo' });
+eq(timeUndoHarness.state.cues[0].start, 1000, 'native undo in start time input commits without blur');
+startTimeInput.value = '00:00:01,500';
+timeUndoHarness.fire(startTimeInput, 'input', { inputType: 'historyRedo' });
+eq(timeUndoHarness.state.cues[0].start, 1500, 'native redo in start time input commits without blur');
+startTimeInput.value = '00:00:01,250';
+timeUndoHarness.fire(startTimeInput, 'input', { inputType: 'insertText' });
+eq(timeUndoHarness.state.cues[0].start, 1500, 'ordinary typing in time input still waits for change commit');
+endTimeInput.value = '00:00:02,500';
+timeUndoHarness.fire(endTimeInput, 'change');
+endTimeInput.value = '00:00:02,000';
+timeUndoHarness.fire(endTimeInput, 'input', { inputType: 'historyUndo' });
+eq(timeUndoHarness.state.cues[0].end, 2000, 'native undo in end time input commits without blur');
+
 /* ---- locale files and generated bundle (i18n stage 2) ---- */
 const localeManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'locales', 'manifest.json'), 'utf8'));
 const localeIds = localeManifest.locales.map(l => l.id);
