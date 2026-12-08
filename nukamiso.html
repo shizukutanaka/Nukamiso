@@ -841,7 +841,7 @@ NK.burn = {
    correction dictionary. Invalid elements do not consume these caps. */
 var SANITIZE_MAX_DICT = 1000;
 NK.sanitizeState = function (raw) {
-  var out = { cues: [], cues2: [], dict: [], lang: null };
+  var out = { cues: [], cues2: [], dict: [], lang: null, format: null };
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   function cleanCues(list) {
     var res = [];
@@ -873,6 +873,7 @@ NK.sanitizeState = function (raw) {
     }
   }
   if (['ja', 'en', 'es', 'de', 'fr', 'pt', 'ko', 'zh-Hans', 'zh-Hant', 'it', 'ru', 'uk', 'pl', 'nl', 'hi', 'id', 'th', 'vi', 'ar', 'tr'].indexOf(raw.lang) >= 0) out.lang = raw.lang;
+  if (['srt', 'vtt', 'ass', 'txt'].indexOf(raw.format) >= 0) out.format = raw.format;
   return out;
 };
 /* ==== NK CORE END ==== */
@@ -2959,7 +2960,7 @@ NK.sanitizeState = function (raw) {
   function persist() {
     try {
       localStorage.setItem(LS_KEY, JSON.stringify({
-        cues: state.cues, cues2: state.cues2, dict: NK.dict.entries, lang: lang
+        cues: state.cues, cues2: state.cues2, dict: NK.dict.entries, lang: lang, format: $('selFormat').value
       }));
     } catch (e) {
       flash(t('persistFailed'));
@@ -2981,6 +2982,7 @@ NK.sanitizeState = function (raw) {
       state.cues2 = s.cues2;
       NK.dict.entries = s.dict;
       if (s.lang) lang = s.lang;
+      if (s.format) $('selFormat').value = s.format;
     } catch (e) {
       try {
         localStorage.setItem(LS_KEY + '.backup', raw);
@@ -3148,6 +3150,7 @@ NK.sanitizeState = function (raw) {
     burnUpdateButtons();
     this.value = '';
   });
+  $('selFormat').addEventListener('change', persistSoon);
   $('btnSave').addEventListener('click', function () { saveCues(state.cues, $('selFormat').value); });
   $('btnSave2').addEventListener('click', function () { saveCues(state.cues2, $('selFormat').value); });
   $('btnValidate').addEventListener('click', function () {

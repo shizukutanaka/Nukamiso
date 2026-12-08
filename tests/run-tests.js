@@ -413,7 +413,7 @@ ok(layWrap.lines.length >= 2, 'layout wraps long text to frame width');
 
 /* ---- NK.sanitizeState (restore entry guard) ---- */
 ok(typeof NK.sanitizeState === 'function', 'NK.sanitizeState exists');
-const emptyResult = { cues: [], cues2: [], dict: [], lang: null };
+const emptyResult = { cues: [], cues2: [], dict: [], lang: null, format: null };
 /* non-object inputs: empty result, never throws */
 for (const nonObj of [null, undefined, 42, 'str', true, NaN, [], [1, 2]]) {
   let threw = false, r = null;
@@ -460,6 +460,12 @@ for (const uiLang of ['es', 'de', 'pt', 'ko', 'zh-Hans', 'zh-Hant', 'it', 'ru', 
   eq(NK.sanitizeState({ lang: uiLang }).lang, uiLang, 'lang ' + uiLang + ' kept');
 }
 eq(NK.sanitizeState({ lang: 'xx' }).lang, null, "lang 'xx' -> null");
+for (const saveFormat of ['srt', 'vtt', 'ass', 'txt']) {
+  eq(NK.sanitizeState({ format: saveFormat }).format, saveFormat, 'format ' + saveFormat + ' kept');
+}
+for (const badFormat of ['', 'xml', 42, null, true]) {
+  eq(NK.sanitizeState({ format: badFormat }).format, null, 'format ' + JSON.stringify(badFormat) + ' -> null');
+}
 /* missing text -> '' */
 eq(NK.sanitizeState({ cues: [{ start: 0, end: 1 }] }).cues, [{ start: 0, end: 1, text: '' }], 'cue without text gets empty string');
 eq(NK.sanitizeState({ cues: [{ start: 0, end: 1, text: null }] }).cues, [{ start: 0, end: 1, text: '' }], 'cue with null text gets empty string');
@@ -515,6 +521,44 @@ const exactCapped = NK.sanitizeState({ cues: exactCuesInput, cues2: exactCues2In
 ok(cueEq(exactCapped.cues, exactCuesInput), 'exactly 10000 cues all kept');
 ok(cueEq(exactCapped.cues2, exactCues2Input), 'exactly 10000 cues2 entries all kept');
 eq(exactCapped.dict, exactDictInput, 'exactly 1000 dict entries all kept');
+
+const persistenceSection = html.match(/\/\* ---------- persistence \(localStorage only; nothing leaves the device\) ---------- \*\/[\s\S]*?\/\* ---------- cue tables ---------- \*\//);
+ok(!!persistenceSection, 'persistence section found in UI script');
+ok(html.indexOf("$('selFormat').addEventListener('change', persistSoon);") >= 0, 'save format selector changes are persisted');
+function makePersistenceHarness(saved, selectedFormat) {
+  const data = {};
+  if (saved !== null && saved !== undefined) data['nukamiso.state.v1'] = saved;
+  const body = `
+    var lang = 'ja';
+    var state = { cues: [], cues2: [], current: -1, mediaURL: null, mediaFile: null };
+    var elements = { selFormat: { value: selectedFormat }, asrStatus: { textContent: '' } };
+    var $ = function (id) { return elements[id]; };
+    var localStorage = {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null; },
+      setItem: function (k, v) { data[k] = String(v); }
+    };
+    function flash() {}
+    function t(k) { return k; }
+  ` + (persistenceSection ? persistenceSection[0] : '') + `
+    ;return { state: state, elements: elements, data: data, persist: persist, restore: restore, getLang: function () { return lang; } };
+  `;
+  return (new Function('NK', 'data', 'selectedFormat', body))(NK, data, selectedFormat || 'srt');
+}
+const persistHarness = makePersistenceHarness(null, 'srt');
+persistHarness.state.cues = [{ start: 1000, end: 2500, text: 'kept cue' }];
+persistHarness.elements.selFormat.value = 'vtt';
+persistHarness.persist();
+eq(JSON.parse(persistHarness.data['nukamiso.state.v1']).format, 'vtt', 'persist stores the selected save format');
+const restoreFormatHarness = makePersistenceHarness(JSON.stringify({
+  cues: [{ start: 1000, end: 2500, text: 'restored cue' }],
+  cues2: [], dict: [], lang: 'ja', format: 'ass'
+}), 'srt');
+restoreFormatHarness.restore();
+eq(restoreFormatHarness.elements.selFormat.value, 'ass', 'restore applies the saved format');
+eq(restoreFormatHarness.state.cues, [{ start: 1000, end: 2500, text: 'restored cue' }], 'restore with saved format still restores cues');
+const badFormatHarness = makePersistenceHarness(JSON.stringify({ cues: [], format: 'bogus' }), 'srt');
+badFormatHarness.restore();
+eq(badFormatHarness.elements.selFormat.value, 'srt', 'invalid saved format leaves the default format unchanged');
 
 /* ---- locale files and generated bundle (i18n stage 2) ---- */
 const localeManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'locales', 'manifest.json'), 'utf8'));
