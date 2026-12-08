@@ -586,9 +586,20 @@ NK.dict = {
 /* ---------- cue operations ---------- */
 NK.cues = {
   shift: function (cues, deltaMs) {
+    var delta = Number(deltaMs);
+    if (!Number.isFinite(delta)) {
+      return (cues || []).map(function (c) {
+        return { start: c.start, end: c.end, text: c.text };
+      });
+    }
+    function clampTime(ms) {
+      if (!(ms >= 0)) return 0;
+      if (ms > Number.MAX_SAFE_INTEGER) return Number.MAX_SAFE_INTEGER;
+      return ms;
+    }
     return (cues || []).map(function (c) {
-      var s = Math.max(0, c.start + deltaMs);
-      var e = Math.max(s, c.end + deltaMs);
+      var s = clampTime(c.start + delta);
+      var e = Math.max(s, clampTime(c.end + delta));
       return { start: s, end: e, text: c.text };
     });
   },
