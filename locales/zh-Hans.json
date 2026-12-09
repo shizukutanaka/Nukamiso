@@ -79,6 +79,7 @@
   "issueNoTimestamps": "未找到字幕时间戳（--> 行）。",
   "issueNoCuesParsed": "格式看起来像 {format}，但无法解析任何字幕条目。",
   "issueCuesTruncated": "导入的字幕条目已截断为 {total} 条中的前 {limit} 条。",
+  "issueInputTooLarge": "输入过大（{total} 个字符 > {limit} 个字符）。",
   "issueEndBeforeStart": "字幕条目 {cue}：结束时间不在开始时间之后。",
   "issueStartBackwards": "字幕条目 {cue}：开始时间向后倒退。",
   "issueOverlap": "字幕条目 {cue}：与前一条字幕重叠。",

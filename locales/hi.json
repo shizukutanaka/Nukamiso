@@ -79,6 +79,7 @@
   "issueNoTimestamps": "ब्लॉक टाइमस्टैम्प (--> वाली पंक्तियाँ) नहीं मिले।",
   "issueNoCuesParsed": "प्रारूप {format} जैसा दिखता है, लेकिन कोई ब्लॉक पढ़ा नहीं जा सका।",
   "issueCuesTruncated": "आयात किए गए ब्लॉकों को कुल {total} में से पहले {limit} तक सीमित कर दिया गया है।",
+  "issueInputTooLarge": "इनपुट बहुत बड़ा है ({total} वर्ण > {limit} वर्ण)।",
   "issueEndBeforeStart": "क्यू {cue}: समाप्ति समय प्रारंभ समय के बाद नहीं है।",
   "issueStartBackwards": "क्यू {cue}: प्रारंभ समय पीछे जा रहा है।",
   "issueOverlap": "ब्लॉक {cue}: पिछले ब्लॉक से ओवरलैप करता है।",

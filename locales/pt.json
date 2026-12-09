@@ -79,6 +79,7 @@
   "issueNoTimestamps": "Não foram encontradas marcas de tempo de cues (linhas -->).",
   "issueNoCuesParsed": "O formato parece {format}, mas não foi possível analisar nenhum cue.",
   "issueCuesTruncated": "Os cues importados foram truncados para os primeiros {limit} de {total} cues.",
+  "issueInputTooLarge": "A entrada é grande demais ({total} caracteres > {limit} caracteres).",
   "issueEndBeforeStart": "Cue {cue}: a hora de fim não é posterior à hora de início.",
   "issueStartBackwards": "Cue {cue}: a hora de início recua.",
   "issueOverlap": "Cue {cue}: sobrepõe-se ao cue anterior.",
