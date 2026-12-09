@@ -79,6 +79,8 @@
   "issueNoTimestamps": "ไม่พบการประทับเวลาของบล็อก (บรรทัด -->)",
   "issueNoCuesParsed": "รูปแบบดูเหมือน {format} แต่ไม่สามารถอ่านบล็อกใดได้",
   "issueCuesTruncated": "บล็อกที่นำเข้าถูกตัดให้เหลือเพียง {limit} บล็อกแรกจากทั้งหมด {total} บล็อก",
+  "issueInputTooLarge": "อินพุตมีขนาดใหญ่เกินไป ({total} อักขระ > {limit} อักขระ)",
+  "issueFileTooLarge": "ไฟล์อินพุตมีขนาดใหญ่เกินไป ({total} ไบต์ > {limit} ไบต์)",
   "issueEndBeforeStart": "บล็อก {cue}: เวลาสิ้นสุดไม่ได้อยู่หลังเวลาเริ่มต้น",
   "issueStartBackwards": "บล็อก {cue}: เวลาเริ่มต้นถอยหลัง",
   "issueOverlap": "บล็อก {cue}: ทับซ้อนกับบล็อกก่อนหน้า",

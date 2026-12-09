@@ -79,6 +79,8 @@
   "issueNoTimestamps": "Geen tijdcodes van blokken (--> regels) gevonden.",
   "issueNoCuesParsed": "Het formaat lijkt {format}, maar er kon geen enkel blok worden gelezen.",
   "issueCuesTruncated": "Geïmporteerde blokken zijn ingekort tot de eerste {limit} van {total} blokken.",
+  "issueInputTooLarge": "De invoer is te groot ({total} tekens > {limit} tekens).",
+  "issueFileTooLarge": "Het invoerbestand is te groot ({total} bytes > {limit} bytes).",
   "issueEndBeforeStart": "Blok {cue}: eindtijd ligt niet na de begintijd.",
   "issueStartBackwards": "Blok {cue}: begintijd loopt achteruit.",
   "issueOverlap": "Blok {cue}: overlapt met het vorige blok.",
