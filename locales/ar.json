@@ -80,6 +80,7 @@
   "issueNoCuesParsed": "يبدو أن التنسيق هو {format}، لكن تعذر تحليل أي مقطع.",
   "issueCuesTruncated": "تم اقتطاع المقاطع المستوردة إلى أول {limit} مقطع من أصل {total}.",
   "issueInputTooLarge": "الإدخال كبير جدًا ({total} حرفًا > {limit} حرف).",
+  "issueFileTooLarge": "ملف الإدخال كبير جدًا ({total} بايت > {limit} بايت).",
   "issueEndBeforeStart": "المقطع {cue}: وقت الانتهاء ليس بعد وقت البدء.",
   "issueStartBackwards": "المقطع {cue}: وقت البداية يعود إلى الخلف.",
   "issueOverlap": "المقطع {cue}: يتداخل مع المقطع السابق.",

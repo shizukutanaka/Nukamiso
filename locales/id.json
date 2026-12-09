@@ -80,6 +80,7 @@
   "issueNoCuesParsed": "Formatnya tampak seperti {format}, tetapi tidak ada blok yang dapat dibaca.",
   "issueCuesTruncated": "Blok yang diimpor dipangkas menjadi {limit} blok pertama dari total {total}.",
   "issueInputTooLarge": "Input terlalu besar ({total} karakter > {limit} karakter).",
+  "issueFileTooLarge": "Berkas masukan terlalu besar ({total} byte > {limit} byte).",
   "issueEndBeforeStart": "Blok {cue}: waktu akhir tidak setelah waktu mulai.",
   "issueStartBackwards": "Blok {cue}: waktu mulai bergerak mundur.",
   "issueOverlap": "Blok {cue}: tumpang tindih dengan blok sebelumnya.",

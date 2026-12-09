@@ -80,6 +80,7 @@
   "issueNoCuesParsed": "Biçim {format} gibi görünüyor ancak hiçbir blok okunamadı.",
   "issueCuesTruncated": "İçe aktarılan bloklar, toplam {total} blok içinden ilk {limit} bloğa kırpıldı.",
   "issueInputTooLarge": "Girdi çok büyük ({total} karakter > {limit} karakter).",
+  "issueFileTooLarge": "Girdi dosyası çok büyük ({total} bayt > {limit} bayt).",
   "issueEndBeforeStart": "Blok {cue}: bitiş zamanı başlangıç zamanından sonra değil.",
   "issueStartBackwards": "Blok {cue}: başlangıç zamanı geriye gidiyor.",
   "issueOverlap": "Blok {cue}: önceki blokla çakışıyor.",

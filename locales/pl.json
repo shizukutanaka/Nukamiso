@@ -80,6 +80,7 @@
   "issueNoCuesParsed": "Format wygląda na {format}, ale nie udało się odczytać żadnego bloku.",
   "issueCuesTruncated": "Zaimportowane bloki zostały obcięte do pierwszych {limit} z {total} bloków.",
   "issueInputTooLarge": "Dane wejściowe są zbyt duże ({total} znaków > {limit} znaków).",
+  "issueFileTooLarge": "Plik wejściowy jest zbyt duży ({total} bajtów > {limit} bajtów).",
   "issueEndBeforeStart": "Blok {cue}: czas zakończenia nie jest późniejszy niż czas rozpoczęcia.",
   "issueStartBackwards": "Blok {cue}: czas rozpoczęcia cofa się.",
   "issueOverlap": "Blok {cue}: nakłada się na poprzedni blok.",

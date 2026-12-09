@@ -80,6 +80,7 @@
   "issueNoCuesParsed": "El formato parece {format}, pero no se pudo analizar ningún cue.",
   "issueCuesTruncated": "Los cues importados se truncaron a los primeros {limit} de {total} cues.",
   "issueInputTooLarge": "La entrada es demasiado grande ({total} caracteres > {limit} caracteres).",
+  "issueFileTooLarge": "El archivo de entrada es demasiado grande ({total} bytes > {limit} bytes).",
   "issueEndBeforeStart": "Cue {cue}: la hora de fin no es posterior a la hora de inicio.",
   "issueStartBackwards": "Cue {cue}: la hora de inicio retrocede.",
   "issueOverlap": "Cue {cue}: se solapa con el cue anterior.",

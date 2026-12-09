@@ -80,6 +80,7 @@
   "issueNoCuesParsed": "형식은 {format}로 보이지만 큐를 해석할 수 없었습니다.",
   "issueCuesTruncated": "가져온 큐가 전체 {total}개 중 처음 {limit}개로 잘렸습니다.",
   "issueInputTooLarge": "입력이 너무 큽니다 ({total}자 > {limit}자).",
+  "issueFileTooLarge": "입력 파일이 너무 큽니다 ({total}바이트 > {limit}바이트).",
   "issueEndBeforeStart": "큐 {cue}: 종료 시각이 시작 시각보다 뒤에 있지 않습니다.",
   "issueStartBackwards": "큐 {cue}: 시작 시각이 뒤로 돌아갑니다.",
   "issueOverlap": "큐 {cue}: 이전 큐와 겹칩니다.",

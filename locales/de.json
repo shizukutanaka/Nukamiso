@@ -80,6 +80,7 @@
   "issueNoCuesParsed": "Das Format sieht wie {format} aus, aber es konnten keine Cues analysiert werden.",
   "issueCuesTruncated": "Importierte Cues wurden auf die ersten {limit} von {total} Cues gekürzt.",
   "issueInputTooLarge": "Die Eingabe ist zu groß ({total} Zeichen > {limit} Zeichen).",
+  "issueFileTooLarge": "Die Eingabedatei ist zu groß ({total} Bytes > {limit} Bytes).",
   "issueEndBeforeStart": "Cue {cue}: Die Endzeit liegt nicht nach der Startzeit.",
   "issueStartBackwards": "Cue {cue}: Die Startzeit geht zurück.",
   "issueOverlap": "Cue {cue}: Überschneidet sich mit dem vorherigen Cue.",

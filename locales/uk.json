@@ -80,6 +80,7 @@
   "issueNoCuesParsed": "Формат схожий на {format}, але не вдалося розібрати жодного блока.",
   "issueCuesTruncated": "Імпортовані блоки обрізано до перших {limit} із {total}.",
   "issueInputTooLarge": "Введені дані завеликі ({total} символів > {limit} символів).",
+  "issueFileTooLarge": "Вхідний файл завеликий ({total} байтів > {limit} байтів).",
   "issueEndBeforeStart": "Блок {cue}: час завершення не пізніший за час початку.",
   "issueStartBackwards": "Блок {cue}: час початку йде назад.",
   "issueOverlap": "Блок {cue}: перетинається з попереднім блоком.",

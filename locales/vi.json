@@ -80,6 +80,7 @@
   "issueNoCuesParsed": "Định dạng có vẻ là {format}, nhưng không thể đọc được đoạn nào.",
   "issueCuesTruncated": "Các đoạn đã nhập bị cắt chỉ còn {limit} đoạn đầu trong tổng số {total} đoạn.",
   "issueInputTooLarge": "Dữ liệu đầu vào quá lớn ({total} ký tự > {limit} ký tự).",
+  "issueFileTooLarge": "Tệp đầu vào quá lớn ({total} byte > {limit} byte).",
   "issueEndBeforeStart": "Đoạn {cue}: thời điểm kết thúc không sau thời điểm bắt đầu.",
   "issueStartBackwards": "Đoạn {cue}: thời điểm bắt đầu bị lùi lại.",
   "issueOverlap": "Đoạn {cue}: chồng lấn với đoạn trước.",

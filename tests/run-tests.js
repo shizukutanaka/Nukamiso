@@ -725,6 +725,45 @@ const inputCapImportHarness = makeDictImportHarness(overCapSizedInput);
 eq(inputCapImportHarness.cues.length, 0, 'subtitle import UI does not fall back to plain text for over-cap input');
 ok(inputCapImportHarness.issues && inputCapImportHarness.issues.some(i => i.code === 'issueInputTooLarge'),
    'subtitle import UI surfaces the over-cap input issue');
+
+/* pre-read file-size cap: a file over NK.MAX_INPUT_BYTES can never decode to
+   at most IMPORT_INPUT_CAP chars (UTF-8 needs at most 3 bytes per char, plus
+   a BOM), so the import handler rejects it from File.size alone and never
+   reads it into a string. Files at the byte cap are still read and judged by
+   the char cap. */
+eq(NK.MAX_INPUT_BYTES, (IMPORT_INPUT_CAP + 1) * 3, 'byte cap is derived from the char cap');
+const fileTooLargeIssue = NK.fileTooLargeIssue(NK.MAX_INPUT_BYTES + 1);
+eq(fileTooLargeIssue.level, 'error', 'file-too-large issue is an error');
+eq(fileTooLargeIssue.code, 'issueFileTooLarge', 'file-too-large issue code');
+eq(fileTooLargeIssue.params, { limit: NK.MAX_INPUT_BYTES, total: NK.MAX_INPUT_BYTES + 1 }, 'file-too-large issue params');
+eq(fileTooLargeIssue.message, 'Input file is too large (' + (NK.MAX_INPUT_BYTES + 1) + ' bytes > ' + NK.MAX_INPUT_BYTES + ' bytes).',
+   'file-too-large issue keeps English message');
+function makeSizedImportHarness(byteSize, documentText) {
+  const body = `
+    var captured = { cues: null, issues: null, textCalled: false };
+    var elements = { chkDictAuto: { checked: true }, selFormat: { value: 'srt' } };
+    var fileSub = {
+      files: [{ size: byteSize, text: function () { captured.textCalled = true; return { then: function (fn) { fn(documentText); } }; } }],
+      value: 'fixture.srt', listeners: {},
+      addEventListener: function (type, fn) { this.listeners[type] = fn; }
+    };
+    var $ = function (id) { return id === 'fileSub' ? fileSub : elements[id]; };
+    function setCues(isMain, cues) { captured.cues = cues; }
+    function showIssues(issues) { captured.issues = issues; }
+  ` + (importIssuesHelperSection ? importIssuesHelperSection[0] : '') + (fileSubSection ? fileSubSection[0] : '') + `
+    fileSub.listeners.change.call(fileSub);
+    return captured;
+  `;
+  return (new Function('NK', 'byteSize', 'documentText', body))(NK, byteSize, documentText);
+}
+const overByteCapHarness = makeSizedImportHarness(NK.MAX_INPUT_BYTES + 1, '1\n00:00:01,000 --> 00:00:02,000\nhello\n');
+eq(overByteCapHarness.textCalled, false, 'over-byte-cap file is rejected before it is read');
+eq(overByteCapHarness.cues, null, 'over-byte-cap file imports no cues');
+ok(overByteCapHarness.issues && overByteCapHarness.issues.length === 1 && overByteCapHarness.issues[0].code === 'issueFileTooLarge',
+   'over-byte-cap file surfaces only the file-too-large issue');
+const atByteCapHarness = makeSizedImportHarness(NK.MAX_INPUT_BYTES, '1\n00:00:01,000 --> 00:00:02,000\nhello\n');
+eq(atByteCapHarness.textCalled, true, 'file exactly at the byte cap is still read');
+eq(atByteCapHarness.cues, [{ start: 1000, end: 2000, text: 'hello' }], 'file exactly at the byte cap imports normally');
 function makeDictApplyHarness() {
   const body = `
     var state = { cues: [{ start: 1000, end: 2500, text: 'remove me' }, { start: 3000, end: 4000, text: 'body text' }] };
@@ -760,7 +799,7 @@ for (const id of localeIds) {
   localeData[id] = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'locales', id + '.json'), 'utf8'));
 }
 const canonicalLocaleKeys = Object.keys(localeData.ja).sort();
-eq(canonicalLocaleKeys.length, 92, 'canonical ja locale has 92 keys');
+eq(canonicalLocaleKeys.length, 93, 'canonical ja locale has 93 keys');
 for (const id of localeIds) {
   eq(Object.keys(localeData[id]).sort(), canonicalLocaleKeys, 'locale key set matches ja: ' + id);
 }
