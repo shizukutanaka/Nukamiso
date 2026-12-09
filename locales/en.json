@@ -79,6 +79,7 @@
   "issueNoTimestamps": "No cue timestamps (--> lines) were found.",
   "issueNoCuesParsed": "Format looks like {format} but no cues could be parsed.",
   "issueCuesTruncated": "Imported cues were truncated to the first {limit} of {total} cues.",
+  "issueInputTooLarge": "Input is too large ({total} chars > {limit} chars).",
   "issueEndBeforeStart": "Cue {cue}: end time is not after start time.",
   "issueStartBackwards": "Cue {cue}: start time goes backwards.",
   "issueOverlap": "Cue {cue}: overlaps the previous cue.",

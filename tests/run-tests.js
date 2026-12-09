@@ -176,6 +176,46 @@ eq(overTxtValidation.format, 'unknown', 'plain-text fallback input remains unkno
 eq(overTxtValidation.issues.filter(i => i.code === 'issueCuesTruncated').length, 1, 'plain-text fallback truncation surfaces one warning');
 eq(overTxtValidation.issues.filter(i => i.code === 'issueCuesTruncated')[0].params, { limit: 10000, total: 10001 }, 'plain-text fallback truncation warning params');
 
+/* import character cap: inputs over 10,000,000 chars are rejected before parsing;
+   exactly 10,000,000 chars retain the existing behavior */
+const IMPORT_INPUT_CAP = 10000000;
+const exactCapInputPrefix = '1\n00:00:01,000 --> 00:00:02,000\n';
+const exactCapInputBodyLength = IMPORT_INPUT_CAP - exactCapInputPrefix.length - 1;
+const exactCapSizedInput = exactCapInputPrefix + 'x'.repeat(exactCapInputBodyLength) + '\n';
+eq(exactCapSizedInput.length, IMPORT_INPUT_CAP, 'exact input-cap fixture has exactly 10000000 chars');
+const exactCapSizedValidation = NK.nkValidate(exactCapSizedInput);
+eq(exactCapSizedValidation.format, 'srt', 'input exactly at character cap is still detected as SRT');
+eq(exactCapSizedValidation.cues.length, 1, 'input exactly at character cap is still parsed');
+eq(exactCapSizedValidation.cues[0].text.length, exactCapInputBodyLength, 'input exactly at character cap keeps the full cue text');
+ok(!exactCapSizedValidation.issues.some(i => i.code === 'issueInputTooLarge'), 'input exactly at character cap has no size error');
+
+const overCapSizedInput = exactCapSizedInput + 'x';
+eq(overCapSizedInput.length, IMPORT_INPUT_CAP + 1, 'over-cap fixture is one char over the input cap');
+const originalParseSrtForInputCap = NK.parse.srt;
+let inputCapParseCalls = 0;
+NK.parse.srt = function () {
+  inputCapParseCalls++;
+  return originalParseSrtForInputCap.apply(this, arguments);
+};
+const overCapSizedValidation = NK.nkValidate(overCapSizedInput);
+NK.parse.srt = originalParseSrtForInputCap;
+eq(inputCapParseCalls, 0, 'over-cap SRT input is rejected before the SRT parser runs');
+eq(overCapSizedValidation.format, 'unknown', 'over-cap SRT input is reported as unknown without format detection');
+eq(overCapSizedValidation.cues.length, 0, 'over-cap SRT input returns no cues');
+eq(overCapSizedValidation.issues.length, 1, 'over-cap SRT input returns exactly one issue');
+eq(overCapSizedValidation.issues[0].level, 'error', 'over-cap input issue is an error');
+eq(overCapSizedValidation.issues[0].code, 'issueInputTooLarge', 'over-cap input issue code');
+eq(overCapSizedValidation.issues[0].params, { limit: IMPORT_INPUT_CAP, total: IMPORT_INPUT_CAP + 1 }, 'over-cap input issue params');
+eq(overCapSizedValidation.issues[0].message, 'Input is too large (10000001 chars > 10000000 chars).', 'over-cap input keeps English message');
+
+const overCapPlainValidation = NK.nkValidate('x'.repeat(IMPORT_INPUT_CAP + 1));
+eq(overCapPlainValidation.cues.length, 0, 'over-cap plain text input returns no cues');
+eq(overCapPlainValidation.issues.map(i => i.code), ['issueInputTooLarge'], 'over-cap plain text input is rejected with only the size error');
+const smallInputIssueCodes = ['issueUnknownFormat', 'issueEmptyInput'];
+eq(NK.nkValidate('').issues.map(i => i.code), smallInputIssueCodes, 'empty input keeps its existing issue sequence');
+eq(NK.nkValidate(null).issues.map(i => i.code), smallInputIssueCodes, 'null input keeps its existing issue sequence');
+eq(NK.nkValidate({}).issues.map(i => i.code), smallInputIssueCodes, 'object input keeps its existing issue sequence');
+
 /* ---- dictionary ---- */
 const dict = [{ from: 'ぬかみそ', to: '糠味噌' }, { from: '糠', to: 'ぬか' }];
 eq(NK.dict.apply('ぬかみそと糠', dict), '糠味噌とぬか', 'dict apply longest-first');
@@ -681,6 +721,10 @@ ok(dictImportUnknownHarness.issues && dictImportUnknownHarness.issues.some(i => 
    'post-replacement import revalidation keeps document-level issues');
 ok(dictImportUnknownHarness.issues && dictImportUnknownHarness.issues.some(i => i.code === 'issueEmptyText'),
    'post-replacement import revalidation also applies to plain-text fallback cues');
+const inputCapImportHarness = makeDictImportHarness(overCapSizedInput);
+eq(inputCapImportHarness.cues.length, 0, 'subtitle import UI does not fall back to plain text for over-cap input');
+ok(inputCapImportHarness.issues && inputCapImportHarness.issues.some(i => i.code === 'issueInputTooLarge'),
+   'subtitle import UI surfaces the over-cap input issue');
 function makeDictApplyHarness() {
   const body = `
     var state = { cues: [{ start: 1000, end: 2500, text: 'remove me' }, { start: 3000, end: 4000, text: 'body text' }] };
@@ -716,7 +760,7 @@ for (const id of localeIds) {
   localeData[id] = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'locales', id + '.json'), 'utf8'));
 }
 const canonicalLocaleKeys = Object.keys(localeData.ja).sort();
-eq(canonicalLocaleKeys.length, 91, 'canonical ja locale has 91 keys');
+eq(canonicalLocaleKeys.length, 92, 'canonical ja locale has 92 keys');
 for (const id of localeIds) {
   eq(Object.keys(localeData[id]).sort(), canonicalLocaleKeys, 'locale key set matches ja: ' + id);
 }

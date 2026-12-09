@@ -173,6 +173,11 @@ NK.version = '2.3.0';
 NK.config = { zeroDep: true, singleFile: true, localFirst: true, zeroTelemetry: true };
 NK.features = { phaseA: true, phaseB: true, phaseC: true, phaseD: true, phaseE: true, phaseF: true, phaseG: true, phaseH: true, phaseI: true };
 var SANITIZE_MAX_CUES = 10000;
+/* Import-size cap for untrusted file text: parsing scans and copies the whole
+   input before cue-count limits can help. 10,000,000 chars still allows the
+   full 10,000-cue cap at 1,000 chars per cue, far above ordinary multi-hour
+   subtitle files. */
+var SANITIZE_MAX_INPUT_CHARS = 10000000;
 
 /* ---------- time utilities (all times are milliseconds) ---------- */
 NK.time = {
@@ -484,6 +489,11 @@ function nkCuesTruncatedIssue(total) {
     'Imported cues were truncated to the first ' + SANITIZE_MAX_CUES + ' of ' + total + ' cues.',
     { limit: SANITIZE_MAX_CUES, total: total });
 }
+function nkInputTooLargeIssue(total) {
+  return nkIssue('error', 'issueInputTooLarge',
+    'Input is too large (' + total + ' chars > ' + SANITIZE_MAX_INPUT_CHARS + ' chars).',
+    { limit: SANITIZE_MAX_INPUT_CHARS, total: total });
+}
 function nkPlainTextCueCount(text) {
   if (typeof text !== 'string' || !text) return 0;
   var lines = text.replace(/\r\n?/g, '\n').split('\n');
@@ -494,6 +504,9 @@ function nkPlainTextCueCount(text) {
   return count;
 }
 NK.nkValidate = function (text) {
+  if (typeof text === 'string' && text.length > SANITIZE_MAX_INPUT_CHARS) {
+    return { format: 'unknown', cues: [], issues: [nkInputTooLargeIssue(text.length)] };
+  }
   var format = NK.detectFormat(text);
   var issues = [];
   if (format === 'unknown') {
@@ -1072,6 +1085,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "キューのタイムスタンプ（--> 行）が見つかりません。",
     "issueNoCuesParsed": "形式は {format} のようですが、キューを解析できませんでした。",
     "issueCuesTruncated": "読み込まれた {total} 件のキューは、先頭 {limit} 件までに切り詰められました。",
+    "issueInputTooLarge": "入力が大きすぎます（{total} 文字 > {limit} 文字）。",
     "issueEndBeforeStart": "キュー {cue}: 終了時刻が開始時刻より後になっていません。",
     "issueStartBackwards": "キュー {cue}: 開始時刻が前に戻っています。",
     "issueOverlap": "キュー {cue}: 前のキューと重なっています。",
@@ -1165,6 +1179,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "No cue timestamps (--> lines) were found.",
     "issueNoCuesParsed": "Format looks like {format} but no cues could be parsed.",
     "issueCuesTruncated": "Imported cues were truncated to the first {limit} of {total} cues.",
+    "issueInputTooLarge": "Input is too large ({total} chars > {limit} chars).",
     "issueEndBeforeStart": "Cue {cue}: end time is not after start time.",
     "issueStartBackwards": "Cue {cue}: start time goes backwards.",
     "issueOverlap": "Cue {cue}: overlaps the previous cue.",
@@ -1258,6 +1273,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "No se encontraron marcas de tiempo de cues (líneas -->).",
     "issueNoCuesParsed": "El formato parece {format}, pero no se pudo analizar ningún cue.",
     "issueCuesTruncated": "Los cues importados se truncaron a los primeros {limit} de {total} cues.",
+    "issueInputTooLarge": "La entrada es demasiado grande ({total} caracteres > {limit} caracteres).",
     "issueEndBeforeStart": "Cue {cue}: la hora de fin no es posterior a la hora de inicio.",
     "issueStartBackwards": "Cue {cue}: la hora de inicio retrocede.",
     "issueOverlap": "Cue {cue}: se solapa con el cue anterior.",
@@ -1351,6 +1367,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "Es wurden keine Cue-Zeitmarken (--> Zeilen) gefunden.",
     "issueNoCuesParsed": "Das Format sieht wie {format} aus, aber es konnten keine Cues analysiert werden.",
     "issueCuesTruncated": "Importierte Cues wurden auf die ersten {limit} von {total} Cues gekürzt.",
+    "issueInputTooLarge": "Die Eingabe ist zu groß ({total} Zeichen > {limit} Zeichen).",
     "issueEndBeforeStart": "Cue {cue}: Die Endzeit liegt nicht nach der Startzeit.",
     "issueStartBackwards": "Cue {cue}: Die Startzeit geht zurück.",
     "issueOverlap": "Cue {cue}: Überschneidet sich mit dem vorherigen Cue.",
@@ -1444,6 +1461,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "Aucun horodatage de cue (lignes -->) n'a été trouvé.",
     "issueNoCuesParsed": "Le format ressemble à {format}, mais aucun cue n'a pu être analysé.",
     "issueCuesTruncated": "Les cues importés ont été tronqués aux {limit} premiers sur {total}.",
+    "issueInputTooLarge": "L’entrée est trop volumineuse ({total} caractères > {limit} caractères).",
     "issueEndBeforeStart": "Cue {cue} : l'heure de fin n'est pas après l'heure de début.",
     "issueStartBackwards": "Cue {cue} : l'heure de début recule.",
     "issueOverlap": "Cue {cue} : chevauche le cue précédent.",
@@ -1537,6 +1555,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "Não foram encontradas marcas de tempo de cues (linhas -->).",
     "issueNoCuesParsed": "O formato parece {format}, mas não foi possível analisar nenhum cue.",
     "issueCuesTruncated": "Os cues importados foram truncados para os primeiros {limit} de {total} cues.",
+    "issueInputTooLarge": "A entrada é grande demais ({total} caracteres > {limit} caracteres).",
     "issueEndBeforeStart": "Cue {cue}: a hora de fim não é posterior à hora de início.",
     "issueStartBackwards": "Cue {cue}: a hora de início recua.",
     "issueOverlap": "Cue {cue}: sobrepõe-se ao cue anterior.",
@@ -1630,6 +1649,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "큐 타임스탬프(--> 줄)를 찾을 수 없습니다.",
     "issueNoCuesParsed": "형식은 {format}로 보이지만 큐를 해석할 수 없었습니다.",
     "issueCuesTruncated": "가져온 큐가 전체 {total}개 중 처음 {limit}개로 잘렸습니다.",
+    "issueInputTooLarge": "입력이 너무 큽니다 ({total}자 > {limit}자).",
     "issueEndBeforeStart": "큐 {cue}: 종료 시각이 시작 시각보다 뒤에 있지 않습니다.",
     "issueStartBackwards": "큐 {cue}: 시작 시각이 뒤로 돌아갑니다.",
     "issueOverlap": "큐 {cue}: 이전 큐와 겹칩니다.",
@@ -1723,6 +1743,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "未找到字幕时间戳（--> 行）。",
     "issueNoCuesParsed": "格式看起来像 {format}，但无法解析任何字幕条目。",
     "issueCuesTruncated": "导入的字幕条目已截断为 {total} 条中的前 {limit} 条。",
+    "issueInputTooLarge": "输入过大（{total} 个字符 > {limit} 个字符）。",
     "issueEndBeforeStart": "字幕条目 {cue}：结束时间不在开始时间之后。",
     "issueStartBackwards": "字幕条目 {cue}：开始时间向后倒退。",
     "issueOverlap": "字幕条目 {cue}：与前一条字幕重叠。",
@@ -1816,6 +1837,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "未找到字幕時間戳（--> 行）。",
     "issueNoCuesParsed": "格式看起來像 {format}，但無法解析任何字幕條目。",
     "issueCuesTruncated": "匯入的字幕條目已截斷為 {total} 條中的前 {limit} 條。",
+    "issueInputTooLarge": "輸入過大（{total} 個字元 > {limit} 個字元）。",
     "issueEndBeforeStart": "字幕條目 {cue}：結束時間不在開始時間之後。",
     "issueStartBackwards": "字幕條目 {cue}：開始時間向後倒退。",
     "issueOverlap": "字幕條目 {cue}：與前一條字幕重疊。",
@@ -1909,6 +1931,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "Nessun timestamp dei cue (righe -->) trovato.",
     "issueNoCuesParsed": "Il formato sembra {format}, ma non è stato possibile analizzare alcun cue.",
     "issueCuesTruncated": "I cue importati sono stati troncati ai primi {limit} di {total} cue.",
+    "issueInputTooLarge": "L’input è troppo grande ({total} caratteri > {limit} caratteri).",
     "issueEndBeforeStart": "Cue {cue}: l’ora di fine non è successiva all’ora di inizio.",
     "issueStartBackwards": "Cue {cue}: l’ora di inizio va indietro.",
     "issueOverlap": "Cue {cue}: si sovrappone al cue precedente.",
@@ -2002,6 +2025,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "Метки времени блоков (строки -->) не найдены.",
     "issueNoCuesParsed": "Формат похож на {format}, но не удалось разобрать ни одного блока.",
     "issueCuesTruncated": "Импортированные блоки обрезаны до первых {limit} из {total}.",
+    "issueInputTooLarge": "Ввод слишком велик ({total} символов > {limit} символов).",
     "issueEndBeforeStart": "Блок {cue}: время окончания не позже времени начала.",
     "issueStartBackwards": "Блок {cue}: время начала идёт назад.",
     "issueOverlap": "Блок {cue}: пересекается с предыдущим блоком.",
@@ -2095,6 +2119,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "Мітки часу блоків (рядки -->) не знайдено.",
     "issueNoCuesParsed": "Формат схожий на {format}, але не вдалося розібрати жодного блока.",
     "issueCuesTruncated": "Імпортовані блоки обрізано до перших {limit} із {total}.",
+    "issueInputTooLarge": "Введені дані завеликі ({total} символів > {limit} символів).",
     "issueEndBeforeStart": "Блок {cue}: час завершення не пізніший за час початку.",
     "issueStartBackwards": "Блок {cue}: час початку йде назад.",
     "issueOverlap": "Блок {cue}: перетинається з попереднім блоком.",
@@ -2188,6 +2213,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "Nie znaleziono znaczników czasu bloków (wierszy -->).",
     "issueNoCuesParsed": "Format wygląda na {format}, ale nie udało się odczytać żadnego bloku.",
     "issueCuesTruncated": "Zaimportowane bloki zostały obcięte do pierwszych {limit} z {total} bloków.",
+    "issueInputTooLarge": "Dane wejściowe są zbyt duże ({total} znaków > {limit} znaków).",
     "issueEndBeforeStart": "Blok {cue}: czas zakończenia nie jest późniejszy niż czas rozpoczęcia.",
     "issueStartBackwards": "Blok {cue}: czas rozpoczęcia cofa się.",
     "issueOverlap": "Blok {cue}: nakłada się na poprzedni blok.",
@@ -2281,6 +2307,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "Geen tijdcodes van blokken (--> regels) gevonden.",
     "issueNoCuesParsed": "Het formaat lijkt {format}, maar er kon geen enkel blok worden gelezen.",
     "issueCuesTruncated": "Geïmporteerde blokken zijn ingekort tot de eerste {limit} van {total} blokken.",
+    "issueInputTooLarge": "De invoer is te groot ({total} tekens > {limit} tekens).",
     "issueEndBeforeStart": "Blok {cue}: eindtijd ligt niet na de begintijd.",
     "issueStartBackwards": "Blok {cue}: begintijd loopt achteruit.",
     "issueOverlap": "Blok {cue}: overlapt met het vorige blok.",
@@ -2374,6 +2401,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "ब्लॉक टाइमस्टैम्प (--> वाली पंक्तियाँ) नहीं मिले।",
     "issueNoCuesParsed": "प्रारूप {format} जैसा दिखता है, लेकिन कोई ब्लॉक पढ़ा नहीं जा सका।",
     "issueCuesTruncated": "आयात किए गए ब्लॉकों को कुल {total} में से पहले {limit} तक सीमित कर दिया गया है।",
+    "issueInputTooLarge": "इनपुट बहुत बड़ा है ({total} वर्ण > {limit} वर्ण)।",
     "issueEndBeforeStart": "क्यू {cue}: समाप्ति समय प्रारंभ समय के बाद नहीं है।",
     "issueStartBackwards": "क्यू {cue}: प्रारंभ समय पीछे जा रहा है।",
     "issueOverlap": "ब्लॉक {cue}: पिछले ब्लॉक से ओवरलैप करता है।",
@@ -2467,6 +2495,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "Tidak ditemukan timestamp blok (baris -->).",
     "issueNoCuesParsed": "Formatnya tampak seperti {format}, tetapi tidak ada blok yang dapat dibaca.",
     "issueCuesTruncated": "Blok yang diimpor dipangkas menjadi {limit} blok pertama dari total {total}.",
+    "issueInputTooLarge": "Input terlalu besar ({total} karakter > {limit} karakter).",
     "issueEndBeforeStart": "Blok {cue}: waktu akhir tidak setelah waktu mulai.",
     "issueStartBackwards": "Blok {cue}: waktu mulai bergerak mundur.",
     "issueOverlap": "Blok {cue}: tumpang tindih dengan blok sebelumnya.",
@@ -2560,6 +2589,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "ไม่พบการประทับเวลาของบล็อก (บรรทัด -->)",
     "issueNoCuesParsed": "รูปแบบดูเหมือน {format} แต่ไม่สามารถอ่านบล็อกใดได้",
     "issueCuesTruncated": "บล็อกที่นำเข้าถูกตัดให้เหลือเพียง {limit} บล็อกแรกจากทั้งหมด {total} บล็อก",
+    "issueInputTooLarge": "อินพุตมีขนาดใหญ่เกินไป ({total} อักขระ > {limit} อักขระ)",
     "issueEndBeforeStart": "บล็อก {cue}: เวลาสิ้นสุดไม่ได้อยู่หลังเวลาเริ่มต้น",
     "issueStartBackwards": "บล็อก {cue}: เวลาเริ่มต้นถอยหลัง",
     "issueOverlap": "บล็อก {cue}: ทับซ้อนกับบล็อกก่อนหน้า",
@@ -2653,6 +2683,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "Không tìm thấy mốc thời gian của các đoạn (các dòng -->).",
     "issueNoCuesParsed": "Định dạng có vẻ là {format}, nhưng không thể đọc được đoạn nào.",
     "issueCuesTruncated": "Các đoạn đã nhập bị cắt chỉ còn {limit} đoạn đầu trong tổng số {total} đoạn.",
+    "issueInputTooLarge": "Dữ liệu đầu vào quá lớn ({total} ký tự > {limit} ký tự).",
     "issueEndBeforeStart": "Đoạn {cue}: thời điểm kết thúc không sau thời điểm bắt đầu.",
     "issueStartBackwards": "Đoạn {cue}: thời điểm bắt đầu bị lùi lại.",
     "issueOverlap": "Đoạn {cue}: chồng lấn với đoạn trước.",
@@ -2746,6 +2777,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "لم يتم العثور على طوابع زمنية للمقاطع (أسطر -->).",
     "issueNoCuesParsed": "يبدو أن التنسيق هو {format}، لكن تعذر تحليل أي مقطع.",
     "issueCuesTruncated": "تم اقتطاع المقاطع المستوردة إلى أول {limit} مقطع من أصل {total}.",
+    "issueInputTooLarge": "الإدخال كبير جدًا ({total} حرفًا > {limit} حرف).",
     "issueEndBeforeStart": "المقطع {cue}: وقت الانتهاء ليس بعد وقت البدء.",
     "issueStartBackwards": "المقطع {cue}: وقت البداية يعود إلى الخلف.",
     "issueOverlap": "المقطع {cue}: يتداخل مع المقطع السابق.",
@@ -2839,6 +2871,7 @@ NK.sanitizeState = function (raw) {
     "issueNoTimestamps": "Blok zaman damgaları (--> satırları) bulunamadı.",
     "issueNoCuesParsed": "Biçim {format} gibi görünüyor ancak hiçbir blok okunamadı.",
     "issueCuesTruncated": "İçe aktarılan bloklar, toplam {total} blok içinden ilk {limit} bloğa kırpıldı.",
+    "issueInputTooLarge": "Girdi çok büyük ({total} karakter > {limit} karakter).",
     "issueEndBeforeStart": "Blok {cue}: bitiş zamanı başlangıç zamanından sonra değil.",
     "issueStartBackwards": "Blok {cue}: başlangıç zamanı geriye gidiyor.",
     "issueOverlap": "Blok {cue}: önceki blokla çakışıyor.",
@@ -3166,7 +3199,8 @@ NK.sanitizeState = function (raw) {
     var f = this.files[0]; if (!f) return;
     f.text().then(function (text) {
       var v = NK.nkValidate(text);
-      var cues = v.cues.length ? v.cues : NK.parse.txt(text);
+      var inputTooLarge = v.issues.some(function (it) { return it && it.code === 'issueInputTooLarge'; });
+      var cues = (!inputTooLarge && !v.cues.length) ? NK.parse.txt(text) : v.cues;
       var applyDict = $('chkDictAuto').checked && NK.dict.entries.length > 0;
       if (applyDict) cues = NK.dict.applyToCues(cues);
       setCues(true, cues);
