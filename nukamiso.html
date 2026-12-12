@@ -762,6 +762,10 @@ NK.transcribe = {
       if (wEnd !== null && end > wEnd) end = wEnd;
       if (end <= start) end = start + 500;
       if (wEnd !== null && end > wEnd) end = wEnd;
+      /* Drop segments whose converted times cannot be represented exactly:
+         same rule as NK.time.parse / NK.sanitizeState (never silently clamp). */
+      if (!isFinite(start) || !isFinite(end) ||
+          start > Number.MAX_SAFE_INTEGER || end > Number.MAX_SAFE_INTEGER) continue;
       cues.push({ start: start, end: end, text: text });
     }
     cues.sort(function (a, b) { return (a.start - b.start) || (a.end - b.end); });
