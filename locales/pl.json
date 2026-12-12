@@ -87,6 +87,8 @@
   "issueEmptyText": "Blok {cue}: tekst jest pusty.",
   "issueLongLine": "Blok {cue}: wiersz {line} jest za długi ({chars} znaków > 42).",
   "issueLongDuration": "Blok {cue}: czas trwania jest zbyt długi ({seconds} s > 7 s).",
+  "issueShortDuration": "Blok {cue}: czas trwania jest zbyt krótki ({seconds} s < 1 s).",
+  "issueHighCps": "Blok {cue}: prędkość czytania jest wysoka ({cps} znaków/s > 20).",
   "modelTiny": "Whisper Tiny (szybki i lekki)",
   "modelBase": "Whisper Base (dokładniejszy niż Tiny, lepszy dla japońskiego)",
   "modelSmall": "Whisper Small (dokładniejszy niż Base)",

@@ -87,6 +87,8 @@
   "issueEmptyText": "Blok {cue}: tekst is leeg.",
   "issueLongLine": "Blok {cue}: regel {line} is te lang ({chars} tekens > 42).",
   "issueLongDuration": "Blok {cue}: duur is te lang ({seconds} s > 7 s).",
+  "issueShortDuration": "Blok {cue}: duur is te kort ({seconds} s < 1 s).",
+  "issueHighCps": "Blok {cue}: leessnelheid is hoog ({cps} tekens/s > 20).",
   "modelTiny": "Whisper Tiny (snel en licht)",
   "modelBase": "Whisper Base (nauwkeuriger dan Tiny, geschikter voor Japans)",
   "modelSmall": "Whisper Small (nauwkeuriger dan Base)",

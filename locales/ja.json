@@ -87,6 +87,8 @@
   "issueEmptyText": "キュー {cue}: テキストが空です。",
   "issueLongLine": "キュー {cue}: {line} 行目が長すぎます（{chars} 文字 > 42文字）。",
   "issueLongDuration": "キュー {cue}: 表示時間が長すぎます（{seconds}秒 > 7秒）。",
+  "issueShortDuration": "キュー {cue}: 表示時間が短すぎます（{seconds}秒 < 1秒）。",
+  "issueHighCps": "キュー {cue}: 読み上げ速度が速すぎます（{cps}文字/秒 > 20文字/秒）。",
   "modelTiny": "Whisper Tiny（高速・軽量）",
   "modelBase": "Whisper Base（Tiny より高精度・日本語向き）",
   "modelSmall": "Whisper Small（Base より高精度）",

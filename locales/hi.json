@@ -87,6 +87,8 @@
   "issueEmptyText": "ब्लॉक {cue}: टेक्स्ट खाली है।",
   "issueLongLine": "ब्लॉक {cue}: पंक्ति {line} लंबी है ({chars} अक्षर > 42)।",
   "issueLongDuration": "ब्लॉक {cue}: अवधि लंबी है ({seconds} सेकंड > 7 सेकंड)।",
+  "issueShortDuration": "ब्लॉक {cue}: अवधि छोटी है ({seconds} सेकंड < 1 सेकंड)।",
+  "issueHighCps": "ब्लॉक {cue}: पढ़ने की गति अधिक है ({cps} वर्ण/सेकंड > 20)।",
   "modelTiny": "Whisper Tiny (तेज़ और हल्का)",
   "modelBase": "Whisper Base (Tiny से अधिक सटीक, जापानी के लिए बेहतर)",
   "modelSmall": "Whisper Small (Base से अधिक सटीक)",

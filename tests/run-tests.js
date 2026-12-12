@@ -141,6 +141,27 @@ ok(vBad.issues.some(i => /long/.test(i.message)), 'nkValidate flags long line');
 eq(vOk.cues.length, 2, 'nkValidate normal-size import cue count unchanged');
 ok(!vOk.issues.some(i => i.code === 'issueCuesTruncated'), 'normal-size import has no truncation warning');
 
+/* subtitle readability checks: short duration and CPS (reading speed).
+   Boundaries are pinned: exactly 1000ms / exactly 20 CPS stay clean,
+   just past the line fires an advisory 'info' issue, and a cue whose
+   end <= start never gains either quality issue on top of its error. */
+const qcShort = NK.validateCues([{ start: 0, end: 999, text: 'ab' }]);
+eq(qcShort.map(i => i.code), ['issueShortDuration'], 'duration 999ms flags issueShortDuration only');
+eq(qcShort[0].level, 'info', 'short duration issue is advisory info');
+eq(qcShort[0].params, { cue: 1, seconds: '1.0' }, 'short duration params carry cue and seconds');
+eq(NK.validateCues([{ start: 0, end: 1000, text: 'ab' }]), [], 'duration exactly 1000ms is clean');
+const qcCps = NK.validateCues([{ start: 0, end: 1000, text: 'x'.repeat(21) }]);
+eq(qcCps.map(i => i.code), ['issueHighCps'], '21 chars in 1s flags issueHighCps only');
+eq(qcCps[0].params, { cue: 1, cps: '21.0' }, 'high CPS params carry cue and cps');
+eq(NK.validateCues([{ start: 0, end: 1000, text: 'x'.repeat(20) }]), [], 'exactly 20 CPS is clean');
+eq(NK.validateCues([{ start: 0, end: 2000, text: 'x'.repeat(20) + '\n' + 'y'.repeat(20) }]), [],
+   'CPS counts line breaks as free (40 visible chars over 2s = 20 CPS)');
+ok(!NK.validateCues([{ start: 5000, end: 4000, text: 'x'.repeat(50) }])
+     .some(i => i.code === 'issueShortDuration' || i.code === 'issueHighCps'),
+   'end<=start cue gets no short-duration or CPS issue');
+eq(NK.validateCues([{ start: 0, end: 1500, text: 'short but readable' }]), [],
+   'ordinary cue stays clean under the readability checks');
+
 /* import count cap: exactly 10000 cues are accepted; beyond that, keep the first 10000 and warn */
 function makeImportSrt(n) {
   const cues = [];
@@ -397,7 +418,8 @@ eq(TX.chunksToCues([{ timestamp: [0.1, 0.1], text: 'noise' }, { timestamp: [0.25
    [{ start: 100, end: 600, text: 'noise' }, { start: 600, end: 1000, text: 'speech' }],
    'chunksToCues zero-length extension cannot hide following cue');
 const overlapFreeCues = TX.chunksToCues([{ timestamp: [0, 1], text: 'a' }, { timestamp: [0.5, 1.5], text: 'b' }], 0, 30000);
-eq(NK.validateCues(overlapFreeCues), [], 'chunksToCues overlap-normalized output validates clean');
+eq(NK.validateCues(overlapFreeCues).map(i => i.code), ['issueShortDuration'],
+   'chunksToCues overlap-normalized output has no issues beyond the short-cue advisory (second cue is 500ms)');
 
 /* language mapping */
 eq(TX.languageName('ja-JP'), 'japanese', 'languageName ja');
@@ -799,7 +821,7 @@ for (const id of localeIds) {
   localeData[id] = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'locales', id + '.json'), 'utf8'));
 }
 const canonicalLocaleKeys = Object.keys(localeData.ja).sort();
-eq(canonicalLocaleKeys.length, 93, 'canonical ja locale has 93 keys');
+eq(canonicalLocaleKeys.length, 95, 'canonical ja locale has 95 keys');
 for (const id of localeIds) {
   eq(Object.keys(localeData[id]).sort(), canonicalLocaleKeys, 'locale key set matches ja: ' + id);
 }

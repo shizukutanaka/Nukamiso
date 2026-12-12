@@ -87,6 +87,8 @@
   "issueEmptyText": "Blok {cue}: teks kosong.",
   "issueLongLine": "Blok {cue}: baris {line} panjang ({chars} karakter > 42).",
   "issueLongDuration": "Blok {cue}: durasi panjang ({seconds} detik > 7 detik).",
+  "issueShortDuration": "Blok {cue}: durasi pendek ({seconds} detik < 1 detik).",
+  "issueHighCps": "Blok {cue}: kecepatan baca tinggi ({cps} karakter/detik > 20).",
   "modelTiny": "Whisper Tiny (cepat dan ringan)",
   "modelBase": "Whisper Base (lebih akurat daripada Tiny, lebih cocok untuk bahasa Jepang)",
   "modelSmall": "Whisper Small (lebih akurat daripada Base)",

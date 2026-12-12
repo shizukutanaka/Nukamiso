@@ -87,6 +87,8 @@
   "issueEmptyText": "Blok {cue}: metin boş.",
   "issueLongLine": "Blok {cue}: {line}. satır uzun ({chars} karakter > 42).",
   "issueLongDuration": "Blok {cue}: süre uzun ({seconds} saniye > 7 saniye).",
+  "issueShortDuration": "Blok {cue}: süre kısa ({seconds} saniye < 1 saniye).",
+  "issueHighCps": "Blok {cue}: okuma hızı yüksek ({cps} karakter/sn > 20).",
   "modelTiny": "Whisper Tiny (hızlı ve hafif)",
   "modelBase": "Whisper Base (Tiny’den daha doğru, Japonca için daha uygun)",
   "modelSmall": "Whisper Small (Base’den daha doğru)",

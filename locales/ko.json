@@ -87,6 +87,8 @@
   "issueEmptyText": "큐 {cue}: 텍스트가 비어 있습니다.",
   "issueLongLine": "큐 {cue}: {line}행이 깁니다({chars}자 > 42자).",
   "issueLongDuration": "큐 {cue}: 표시 시간이 깁니다({seconds}초 > 7초).",
+  "issueShortDuration": "큐 {cue}: 표시 시간이 짧습니다({seconds}초 < 1초).",
+  "issueHighCps": "큐 {cue}: 읽기 속도가 빠릅니다({cps}자/초 > 20자/초).",
   "modelTiny": "Whisper Tiny(빠름, 작음)",
   "modelBase": "Whisper Base(Tiny보다 정확, 일본어에 더 적합)",
   "modelSmall": "Whisper Small(Base보다 정확)",

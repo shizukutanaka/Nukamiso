@@ -87,6 +87,8 @@
   "issueEmptyText": "字幕條目 {cue}：文字為空。",
   "issueLongLine": "字幕條目 {cue}：第 {line} 行過長（{chars} 個字元 > 42）。",
   "issueLongDuration": "字幕條目 {cue}：持續時間長（{seconds} 秒 > 7 秒）。",
+  "issueShortDuration": "字幕條目 {cue}：持續時間短（{seconds} 秒 < 1 秒）。",
+  "issueHighCps": "字幕條目 {cue}：閱讀速度快（{cps} 字/秒 > 20 字/秒）。",
   "modelTiny": "Whisper Tiny（快速、小巧）",
   "modelBase": "Whisper Base（比 Tiny 更準確，更適合日語）",
   "modelSmall": "Whisper Small（比 Base 更準確）",

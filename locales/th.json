@@ -87,6 +87,8 @@
   "issueEmptyText": "บล็อก {cue}: ข้อความว่างเปล่า",
   "issueLongLine": "บล็อก {cue}: บรรทัด {line} ยาวเกินไป ({chars} อักขระ > 42)",
   "issueLongDuration": "บล็อก {cue}: ระยะเวลายาวเกินไป ({seconds} วินาที > 7 วินาที)",
+  "issueShortDuration": "บล็อก {cue}: ระยะเวลาสั้นเกินไป ({seconds} วินาที < 1 วินาที)",
+  "issueHighCps": "บล็อก {cue}: ความเร็วในการอ่านสูง ({cps} ตัวอักษร/วินาที > 20)",
   "modelTiny": "Whisper Tiny (เร็วและเบา)",
   "modelBase": "Whisper Base (แม่นยำกว่า Tiny เหมาะกับภาษาญี่ปุ่นมากกว่า)",
   "modelSmall": "Whisper Small (แม่นยำกว่า Base)",
