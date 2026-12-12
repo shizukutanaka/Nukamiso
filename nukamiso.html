@@ -549,6 +549,16 @@ NK.nkValidate = function (text) {
   return { format: format, cues: cues, issues: issues.concat(NK.validateCues(cues)) };
 };
 
+/* Subtitle readability thresholds for NK.validateCues, kept in one place.
+   Values are the widely used editing guides: at most 42 characters per
+   line, between 1 and 7 seconds on screen, and at most 20 characters per
+   second of reading speed (CPS). All quality issues are advisory ('info')
+   only: they never block editing, saving or export. */
+var QC_MAX_LINE_CHARS = 42;
+var QC_MIN_DURATION_MS = 1000;
+var QC_MAX_DURATION_MS = 7000;
+var QC_MAX_CPS = 20;
+
 NK.validateCues = function (cues) {
   var issues = [];
   var cs = cues || [];
@@ -569,13 +579,30 @@ NK.validateCues = function (cues) {
     }
     var lines = String(c.text || '').split('\n');
     for (var j = 0; j < lines.length; j++) {
-      if (lines[j].length > 42) {
-        issues.push(nkIssue('info', 'issueLongLine', 'Cue ' + cueNo + ': line ' + (j + 1) + ' is long (' + lines[j].length + ' chars > 42).', { cue: cueNo, line: j + 1, chars: lines[j].length }, i));
+      if (lines[j].length > QC_MAX_LINE_CHARS) {
+        issues.push(nkIssue('info', 'issueLongLine', 'Cue ' + cueNo + ': line ' + (j + 1) + ' is long (' + lines[j].length + ' chars > ' + QC_MAX_LINE_CHARS + ').', { cue: cueNo, line: j + 1, chars: lines[j].length }, i));
       }
     }
-    if (c.end - c.start > 7000) {
-      var seconds = ((c.end - c.start) / 1000).toFixed(1);
-      issues.push(nkIssue('info', 'issueLongDuration', 'Cue ' + cueNo + ': duration is long (' + seconds + 's > 7s).', { cue: cueNo, seconds: seconds }, i));
+    var durMs = c.end - c.start;
+    if (durMs > QC_MAX_DURATION_MS) {
+      var seconds = (durMs / 1000).toFixed(1);
+      issues.push(nkIssue('info', 'issueLongDuration', 'Cue ' + cueNo + ': duration is long (' + seconds + 's > ' + (QC_MAX_DURATION_MS / 1000) + 's).', { cue: cueNo, seconds: seconds }, i));
+    }
+    if (durMs > 0 && durMs < QC_MIN_DURATION_MS) {
+      var shortSeconds = (durMs / 1000).toFixed(1);
+      issues.push(nkIssue('info', 'issueShortDuration', 'Cue ' + cueNo + ': duration is short (' + shortSeconds + 's < ' + (QC_MIN_DURATION_MS / 1000) + 's).', { cue: cueNo, seconds: shortSeconds }, i));
+    }
+    if (durMs > 0) {
+      /* Reading speed: visible characters (line breaks are not read)
+         divided by the on-screen seconds. */
+      var chars = String(c.text || '').replace(/\r\n?/g, '\n').replace(/\n/g, '').length;
+      if (chars > 0) {
+        var cps = chars / (durMs / 1000);
+        if (cps > QC_MAX_CPS) {
+          var cpsText = cps.toFixed(1);
+          issues.push(nkIssue('info', 'issueHighCps', 'Cue ' + cueNo + ': reading speed is high (' + cpsText + ' chars/s > ' + QC_MAX_CPS + ').', { cue: cueNo, cps: cpsText }, i));
+        }
+      }
     }
   }
   return issues;
@@ -1108,6 +1135,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "キュー {cue}: テキストが空です。",
     "issueLongLine": "キュー {cue}: {line} 行目が長すぎます（{chars} 文字 > 42文字）。",
     "issueLongDuration": "キュー {cue}: 表示時間が長すぎます（{seconds}秒 > 7秒）。",
+    "issueShortDuration": "キュー {cue}: 表示時間が短すぎます（{seconds}秒 \u003c 1秒）。",
+    "issueHighCps": "キュー {cue}: 読み上げ速度が速すぎます（{cps}文字/秒 > 20文字/秒）。",
     "modelTiny": "Whisper Tiny（高速・軽量）",
     "modelBase": "Whisper Base（Tiny より高精度・日本語向き）",
     "modelSmall": "Whisper Small（Base より高精度）",
@@ -1203,6 +1232,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "Cue {cue}: text is empty.",
     "issueLongLine": "Cue {cue}: line {line} is long ({chars} chars > 42).",
     "issueLongDuration": "Cue {cue}: duration is long ({seconds}s > 7s).",
+    "issueShortDuration": "Cue {cue}: duration is short ({seconds}s \u003c 1s).",
+    "issueHighCps": "Cue {cue}: reading speed is high ({cps} chars/s > 20).",
     "modelTiny": "Whisper Tiny (fast, small)",
     "modelBase": "Whisper Base (more accurate than Tiny, better for Japanese)",
     "modelSmall": "Whisper Small (more accurate than Base)",
@@ -1298,6 +1329,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "Cue {cue}: el texto está vacío.",
     "issueLongLine": "Cue {cue}: la línea {line} es larga ({chars} caracteres > 42).",
     "issueLongDuration": "Cue {cue}: la duración es larga ({seconds} s > 7 s).",
+    "issueShortDuration": "Cue {cue}: la duración es corta ({seconds} s \u003c 1 s).",
+    "issueHighCps": "Cue {cue}: la velocidad de lectura es alta ({cps} caracteres/s > 20).",
     "modelTiny": "Whisper Tiny (rápido, pequeño)",
     "modelBase": "Whisper Base (más preciso que Tiny, mejor para japonés)",
     "modelSmall": "Whisper Small (más preciso que Base)",
@@ -1393,6 +1426,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "Cue {cue}: Der Text ist leer.",
     "issueLongLine": "Cue {cue}: Zeile {line} ist lang ({chars} Zeichen > 42).",
     "issueLongDuration": "Cue {cue}: Die Dauer ist lang ({seconds} s > 7 s).",
+    "issueShortDuration": "Cue {cue}: Die Dauer ist kurz ({seconds} s \u003c 1 s).",
+    "issueHighCps": "Cue {cue}: Die Lesegeschwindigkeit ist hoch ({cps} Zeichen/s > 20).",
     "modelTiny": "Whisper Tiny (schnell, klein)",
     "modelBase": "Whisper Base (genauer als Tiny, besser für Japanisch)",
     "modelSmall": "Whisper Small (genauer als Base)",
@@ -1488,6 +1523,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "Cue {cue} : le texte est vide.",
     "issueLongLine": "Cue {cue} : la ligne {line} est longue ({chars} caractères > 42).",
     "issueLongDuration": "Cue {cue} : la durée est longue ({seconds} s > 7 s).",
+    "issueShortDuration": "Cue {cue} : la durée est courte ({seconds} s \u003c 1 s).",
+    "issueHighCps": "Cue {cue} : la vitesse de lecture est élevée ({cps} caractères/s > 20).",
     "modelTiny": "Whisper Tiny (rapide, petit)",
     "modelBase": "Whisper Base (plus précis que Tiny, meilleur pour le japonais)",
     "modelSmall": "Whisper Small (plus précis que Base)",
@@ -1583,6 +1620,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "Cue {cue}: o texto está vazio.",
     "issueLongLine": "Cue {cue}: a linha {line} é longa ({chars} caracteres > 42).",
     "issueLongDuration": "Cue {cue}: a duração é longa ({seconds} s > 7 s).",
+    "issueShortDuration": "Cue {cue}: a duração é curta ({seconds} s \u003c 1 s).",
+    "issueHighCps": "Cue {cue}: a velocidade de leitura é alta ({cps} caracteres/s > 20).",
     "modelTiny": "Whisper Tiny (rápido, pequeno)",
     "modelBase": "Whisper Base (mais preciso que Tiny, melhor para japonês)",
     "modelSmall": "Whisper Small (mais preciso que Base)",
@@ -1678,6 +1717,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "큐 {cue}: 텍스트가 비어 있습니다.",
     "issueLongLine": "큐 {cue}: {line}행이 깁니다({chars}자 > 42자).",
     "issueLongDuration": "큐 {cue}: 표시 시간이 깁니다({seconds}초 > 7초).",
+    "issueShortDuration": "큐 {cue}: 표시 시간이 짧습니다({seconds}초 \u003c 1초).",
+    "issueHighCps": "큐 {cue}: 읽기 속도가 빠릅니다({cps}자/초 > 20자/초).",
     "modelTiny": "Whisper Tiny(빠름, 작음)",
     "modelBase": "Whisper Base(Tiny보다 정확, 일본어에 더 적합)",
     "modelSmall": "Whisper Small(Base보다 정확)",
@@ -1773,6 +1814,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "字幕条目 {cue}：文本为空。",
     "issueLongLine": "字幕条目 {cue}：第 {line} 行过长（{chars} 个字符 > 42）。",
     "issueLongDuration": "字幕条目 {cue}：持续时间长（{seconds} 秒 > 7 秒）。",
+    "issueShortDuration": "字幕条目 {cue}：持续时间短（{seconds} 秒 \u003c 1 秒）。",
+    "issueHighCps": "字幕条目 {cue}：阅读速度快（{cps} 字/秒 > 20 字/秒）。",
     "modelTiny": "Whisper Tiny（快速、小巧）",
     "modelBase": "Whisper Base（比 Tiny 更准确，更适合日语）",
     "modelSmall": "Whisper Small（比 Base 更准确）",
@@ -1868,6 +1911,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "字幕條目 {cue}：文字為空。",
     "issueLongLine": "字幕條目 {cue}：第 {line} 行過長（{chars} 個字元 > 42）。",
     "issueLongDuration": "字幕條目 {cue}：持續時間長（{seconds} 秒 > 7 秒）。",
+    "issueShortDuration": "字幕條目 {cue}：持續時間短（{seconds} 秒 \u003c 1 秒）。",
+    "issueHighCps": "字幕條目 {cue}：閱讀速度快（{cps} 字/秒 > 20 字/秒）。",
     "modelTiny": "Whisper Tiny（快速、小巧）",
     "modelBase": "Whisper Base（比 Tiny 更準確，更適合日語）",
     "modelSmall": "Whisper Small（比 Base 更準確）",
@@ -1963,6 +2008,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "Cue {cue}: testo vuoto.",
     "issueLongLine": "Cue {cue}: la riga {line} è troppo lunga ({chars} caratteri > 42).",
     "issueLongDuration": "Cue {cue}: durata troppo lunga ({seconds} secondi > 7 secondi).",
+    "issueShortDuration": "Cue {cue}: durata troppo breve ({seconds} secondi \u003c 1 secondo).",
+    "issueHighCps": "Cue {cue}: velocità di lettura elevata ({cps} caratteri/s > 20).",
     "modelTiny": "Whisper Tiny (veloce e leggero)",
     "modelBase": "Whisper Base (più accurato di Tiny, adatto al giapponese)",
     "modelSmall": "Whisper Small (più accurato di Base)",
@@ -2058,6 +2105,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "Блок {cue}: текст пуст.",
     "issueLongLine": "Блок {cue}: строка {line} слишком длинная ({chars} символов > 42).",
     "issueLongDuration": "Блок {cue}: слишком большая длительность ({seconds} с > 7 с).",
+    "issueShortDuration": "Блок {cue}: слишком малая длительность ({seconds} с \u003c 1 с).",
+    "issueHighCps": "Блок {cue}: высокая скорость чтения ({cps} симв./с > 20).",
     "modelTiny": "Whisper Tiny (быстрая и лёгкая)",
     "modelBase": "Whisper Base (точнее Tiny, лучше подходит для японского)",
     "modelSmall": "Whisper Small (точнее Base)",
@@ -2153,6 +2202,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "Блок {cue}: текст порожній.",
     "issueLongLine": "Блок {cue}: рядок {line} занадто довгий ({chars} символів > 42).",
     "issueLongDuration": "Блок {cue}: тривалість завелика ({seconds} с > 7 с).",
+    "issueShortDuration": "Блок {cue}: тривалість замала ({seconds} с \u003c 1 с).",
+    "issueHighCps": "Блок {cue}: висока швидкість читання ({cps} симв./с > 20).",
     "modelTiny": "Whisper Tiny (швидка й легка)",
     "modelBase": "Whisper Base (точніша за Tiny, краще підходить для японської)",
     "modelSmall": "Whisper Small (точніша за Base)",
@@ -2248,6 +2299,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "Blok {cue}: tekst jest pusty.",
     "issueLongLine": "Blok {cue}: wiersz {line} jest za długi ({chars} znaków > 42).",
     "issueLongDuration": "Blok {cue}: czas trwania jest zbyt długi ({seconds} s > 7 s).",
+    "issueShortDuration": "Blok {cue}: czas trwania jest zbyt krótki ({seconds} s \u003c 1 s).",
+    "issueHighCps": "Blok {cue}: prędkość czytania jest wysoka ({cps} znaków/s > 20).",
     "modelTiny": "Whisper Tiny (szybki i lekki)",
     "modelBase": "Whisper Base (dokładniejszy niż Tiny, lepszy dla japońskiego)",
     "modelSmall": "Whisper Small (dokładniejszy niż Base)",
@@ -2343,6 +2396,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "Blok {cue}: tekst is leeg.",
     "issueLongLine": "Blok {cue}: regel {line} is te lang ({chars} tekens > 42).",
     "issueLongDuration": "Blok {cue}: duur is te lang ({seconds} s > 7 s).",
+    "issueShortDuration": "Blok {cue}: duur is te kort ({seconds} s \u003c 1 s).",
+    "issueHighCps": "Blok {cue}: leessnelheid is hoog ({cps} tekens/s > 20).",
     "modelTiny": "Whisper Tiny (snel en licht)",
     "modelBase": "Whisper Base (nauwkeuriger dan Tiny, geschikter voor Japans)",
     "modelSmall": "Whisper Small (nauwkeuriger dan Base)",
@@ -2438,6 +2493,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "ब्लॉक {cue}: टेक्स्ट खाली है।",
     "issueLongLine": "ब्लॉक {cue}: पंक्ति {line} लंबी है ({chars} अक्षर > 42)।",
     "issueLongDuration": "ब्लॉक {cue}: अवधि लंबी है ({seconds} सेकंड > 7 सेकंड)।",
+    "issueShortDuration": "ब्लॉक {cue}: अवधि छोटी है ({seconds} सेकंड \u003c 1 सेकंड)।",
+    "issueHighCps": "ब्लॉक {cue}: पढ़ने की गति अधिक है ({cps} वर्ण/सेकंड > 20)।",
     "modelTiny": "Whisper Tiny (तेज़ और हल्का)",
     "modelBase": "Whisper Base (Tiny से अधिक सटीक, जापानी के लिए बेहतर)",
     "modelSmall": "Whisper Small (Base से अधिक सटीक)",
@@ -2533,6 +2590,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "Blok {cue}: teks kosong.",
     "issueLongLine": "Blok {cue}: baris {line} panjang ({chars} karakter > 42).",
     "issueLongDuration": "Blok {cue}: durasi panjang ({seconds} detik > 7 detik).",
+    "issueShortDuration": "Blok {cue}: durasi pendek ({seconds} detik \u003c 1 detik).",
+    "issueHighCps": "Blok {cue}: kecepatan baca tinggi ({cps} karakter/detik > 20).",
     "modelTiny": "Whisper Tiny (cepat dan ringan)",
     "modelBase": "Whisper Base (lebih akurat daripada Tiny, lebih cocok untuk bahasa Jepang)",
     "modelSmall": "Whisper Small (lebih akurat daripada Base)",
@@ -2628,6 +2687,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "บล็อก {cue}: ข้อความว่างเปล่า",
     "issueLongLine": "บล็อก {cue}: บรรทัด {line} ยาวเกินไป ({chars} อักขระ > 42)",
     "issueLongDuration": "บล็อก {cue}: ระยะเวลายาวเกินไป ({seconds} วินาที > 7 วินาที)",
+    "issueShortDuration": "บล็อก {cue}: ระยะเวลาสั้นเกินไป ({seconds} วินาที \u003c 1 วินาที)",
+    "issueHighCps": "บล็อก {cue}: ความเร็วในการอ่านสูง ({cps} ตัวอักษร/วินาที > 20)",
     "modelTiny": "Whisper Tiny (เร็วและเบา)",
     "modelBase": "Whisper Base (แม่นยำกว่า Tiny เหมาะกับภาษาญี่ปุ่นมากกว่า)",
     "modelSmall": "Whisper Small (แม่นยำกว่า Base)",
@@ -2723,6 +2784,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "Đoạn {cue}: văn bản trống.",
     "issueLongLine": "Đoạn {cue}: dòng {line} quá dài ({chars} ký tự > 42).",
     "issueLongDuration": "Đoạn {cue}: thời lượng quá dài ({seconds} giây > 7 giây).",
+    "issueShortDuration": "Đoạn {cue}: thời lượng quá ngắn ({seconds} giây \u003c 1 giây).",
+    "issueHighCps": "Đoạn {cue}: tốc độ đọc cao ({cps} ký tự/giây > 20).",
     "modelTiny": "Whisper Tiny (nhanh, nhẹ)",
     "modelBase": "Whisper Base (chính xác hơn Tiny, phù hợp hơn với tiếng Nhật)",
     "modelSmall": "Whisper Small (chính xác hơn Base)",
@@ -2818,6 +2881,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "المقطع {cue}: النص فارغ.",
     "issueLongLine": "المقطع {cue}: السطر {line} طويل ({chars} حرفًا > 42).",
     "issueLongDuration": "المقطع {cue}: المدة طويلة ({seconds} ثانية > 7 ثوانٍ).",
+    "issueShortDuration": "المقطع {cue}: المدة قصيرة ({seconds} ثانية \u003c ثانية واحدة).",
+    "issueHighCps": "المقطع {cue}: سرعة القراءة عالية ({cps} حرف/ثانية > 20).",
     "modelTiny": "Whisper Tiny (سريع وخفيف)",
     "modelBase": "Whisper Base (أدق من Tiny وأنسب لليابانية)",
     "modelSmall": "Whisper Small (أدق من Base)",
@@ -2913,6 +2978,8 @@ NK.sanitizeState = function (raw) {
     "issueEmptyText": "Blok {cue}: metin boş.",
     "issueLongLine": "Blok {cue}: {line}. satır uzun ({chars} karakter > 42).",
     "issueLongDuration": "Blok {cue}: süre uzun ({seconds} saniye > 7 saniye).",
+    "issueShortDuration": "Blok {cue}: süre kısa ({seconds} saniye \u003c 1 saniye).",
+    "issueHighCps": "Blok {cue}: okuma hızı yüksek ({cps} karakter/sn > 20).",
     "modelTiny": "Whisper Tiny (hızlı ve hafif)",
     "modelBase": "Whisper Base (Tiny’den daha doğru, Japonca için daha uygun)",
     "modelSmall": "Whisper Small (Base’den daha doğru)",

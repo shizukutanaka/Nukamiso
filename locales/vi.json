@@ -87,6 +87,8 @@
   "issueEmptyText": "Đoạn {cue}: văn bản trống.",
   "issueLongLine": "Đoạn {cue}: dòng {line} quá dài ({chars} ký tự > 42).",
   "issueLongDuration": "Đoạn {cue}: thời lượng quá dài ({seconds} giây > 7 giây).",
+  "issueShortDuration": "Đoạn {cue}: thời lượng quá ngắn ({seconds} giây < 1 giây).",
+  "issueHighCps": "Đoạn {cue}: tốc độ đọc cao ({cps} ký tự/giây > 20).",
   "modelTiny": "Whisper Tiny (nhanh, nhẹ)",
   "modelBase": "Whisper Base (chính xác hơn Tiny, phù hợp hơn với tiếng Nhật)",
   "modelSmall": "Whisper Small (chính xác hơn Base)",

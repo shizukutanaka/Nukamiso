@@ -87,6 +87,8 @@
   "issueEmptyText": "Блок {cue}: текст порожній.",
   "issueLongLine": "Блок {cue}: рядок {line} занадто довгий ({chars} символів > 42).",
   "issueLongDuration": "Блок {cue}: тривалість завелика ({seconds} с > 7 с).",
+  "issueShortDuration": "Блок {cue}: тривалість замала ({seconds} с < 1 с).",
+  "issueHighCps": "Блок {cue}: висока швидкість читання ({cps} симв./с > 20).",
   "modelTiny": "Whisper Tiny (швидка й легка)",
   "modelBase": "Whisper Base (точніша за Tiny, краще підходить для японської)",
   "modelSmall": "Whisper Small (точніша за Base)",

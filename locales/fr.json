@@ -87,6 +87,8 @@
   "issueEmptyText": "Cue {cue} : le texte est vide.",
   "issueLongLine": "Cue {cue} : la ligne {line} est longue ({chars} caractères > 42).",
   "issueLongDuration": "Cue {cue} : la durée est longue ({seconds} s > 7 s).",
+  "issueShortDuration": "Cue {cue} : la durée est courte ({seconds} s < 1 s).",
+  "issueHighCps": "Cue {cue} : la vitesse de lecture est élevée ({cps} caractères/s > 20).",
   "modelTiny": "Whisper Tiny (rapide, petit)",
   "modelBase": "Whisper Base (plus précis que Tiny, meilleur pour le japonais)",
   "modelSmall": "Whisper Small (plus précis que Base)",

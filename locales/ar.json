@@ -87,6 +87,8 @@
   "issueEmptyText": "المقطع {cue}: النص فارغ.",
   "issueLongLine": "المقطع {cue}: السطر {line} طويل ({chars} حرفًا > 42).",
   "issueLongDuration": "المقطع {cue}: المدة طويلة ({seconds} ثانية > 7 ثوانٍ).",
+  "issueShortDuration": "المقطع {cue}: المدة قصيرة ({seconds} ثانية < ثانية واحدة).",
+  "issueHighCps": "المقطع {cue}: سرعة القراءة عالية ({cps} حرف/ثانية > 20).",
   "modelTiny": "Whisper Tiny (سريع وخفيف)",
   "modelBase": "Whisper Base (أدق من Tiny وأنسب لليابانية)",
   "modelSmall": "Whisper Small (أدق من Base)",
