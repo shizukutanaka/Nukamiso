@@ -417,6 +417,14 @@ eq(TX.chunksToCues([{ timestamp: [0, 1], text: 'a' }, { timestamp: [0, 1], text:
 eq(TX.chunksToCues([{ timestamp: [0.1, 0.1], text: 'noise' }, { timestamp: [0.25, 1], text: 'speech' }], 0, 30000),
    [{ start: 100, end: 600, text: 'noise' }, { start: 600, end: 1000, text: 'speech' }],
    'chunksToCues zero-length extension cannot hide following cue');
+eq(TX.chunksToCues([{ timestamp: [1e308, 1e308], text: 'x' }], 0),
+   [], 'chunksToCues drops segment overflowing to Infinity');
+eq(TX.chunksToCues([{ timestamp: [1e15, 1e15 + 10], text: 'x' }], 0),
+   [], 'chunksToCues drops segment beyond MAX_SAFE_INTEGER ms');
+eq(TX.chunksToCues([{ timestamp: [0, 1e308], text: 'x' }], 0),
+   [], 'chunksToCues drops segment with non-finite converted end');
+eq(TX.chunksToCues([{ timestamp: [1e308, 1e308], text: 'x' }, { timestamp: [0, 1], text: 'ok' }], 0),
+   [{ start: 0, end: 1000, text: 'ok' }], 'chunksToCues keeps valid siblings when dropping overflow segment');
 const overlapFreeCues = TX.chunksToCues([{ timestamp: [0, 1], text: 'a' }, { timestamp: [0.5, 1.5], text: 'b' }], 0, 30000);
 eq(NK.validateCues(overlapFreeCues).map(i => i.code), ['issueShortDuration'],
    'chunksToCues overlap-normalized output has no issues beyond the short-cue advisory (second cue is 500ms)');
