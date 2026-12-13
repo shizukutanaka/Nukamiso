@@ -88,6 +88,22 @@ const vttSpecials = [
   { start: 1000, end: 2500, text: '1 < 2 > 1 & fish &lt;3\nliteral <b> tag' }
 ];
 ok(cueEq(NK.parse.vtt(NK.serialize.vtt(vttSpecials)), vttSpecials), 'VTT round trip preserves literal angle brackets and ampersands');
+/* A blank line inside cue text is the SRT/VTT block separator: exporting it
+   verbatim orphans the text after it (dropped on re-import). Serializers
+   collapse blank lines to line breaks so no text is silently lost. */
+const blankLineCues = [
+  { start: 1000, end: 2500, text: 'first paragraph\n\nsecond paragraph' },
+  { start: 3000, end: 4750, text: 'crlf\r\n\r\nbreak' },
+  { start: 6000, end: 7500, text: 'spaces\n  \nonly line' }
+];
+const blankLineExpected = [
+  { start: 1000, end: 2500, text: 'first paragraph\nsecond paragraph' },
+  { start: 3000, end: 4750, text: 'crlf\nbreak' },
+  { start: 6000, end: 7500, text: 'spaces\nonly line' }
+];
+ok(cueEq(NK.parse.srt(NK.serialize.srt(blankLineCues)), blankLineExpected), 'SRT round trip keeps text after a blank line in a cue');
+ok(cueEq(NK.parse.vtt(NK.serialize.vtt(blankLineCues)), blankLineExpected), 'VTT round trip keeps text after a blank line in a cue');
+ok(NK.serialize.srt(blankLineCues).indexOf('first paragraph\n\nsecond') < 0, 'SRT serializer emits no blank line inside a cue block');
 eq(NK.parse.vtt('WEBVTT\n\n00:01.000 --> 00:02.500\nfish &amp; chips &lt;3\n'),
    [{ start: 1000, end: 2500, text: 'fish & chips <3' }], 'parse VTT decodes escaped entities');
 /* TXT is a plain line format: a multi-line cue occupies multiple lines,
