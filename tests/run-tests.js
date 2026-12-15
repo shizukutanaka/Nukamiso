@@ -112,6 +112,41 @@ eq(NK.parse.txt(NK.serialize.txt(sample)).map(c => c.text),
    sample.reduce((acc, c) => acc.concat(c.text.split('\n')), []),
    'TXT round trip preserves text lines');
 
+/* serializers drop cues whose in-memory times cannot be represented exactly,
+   rather than formatting them into corrupt output. MAX_SAFE_INTEGER itself is
+   exact and must remain printable. */
+const serializeGuardGood = { start: 1000, end: 2000, text: 'serialize guard good' };
+const serializeGuardMax = { start: Number.MAX_SAFE_INTEGER, end: Number.MAX_SAFE_INTEGER, text: 'serialize guard max' };
+const serializeGuardInput = [
+  serializeGuardMax,
+  { start: Infinity, end: 2000, text: 'broken infinity start' },
+  { start: 1000, end: Infinity, text: 'broken infinity end' },
+  { start: NaN, end: 2000, text: 'broken nan start' },
+  { start: 1000, end: NaN, text: 'broken nan end' },
+  { start: Number.MAX_SAFE_INTEGER + 1, end: Number.MAX_SAFE_INTEGER + 2, text: 'broken over start' },
+  { start: 1000, end: Number.MAX_SAFE_INTEGER + 1, text: 'broken over end' },
+  serializeGuardGood
+];
+const serializeGuardOutputs = {};
+for (const format of ['srt', 'vtt', 'ass', 'txt']) {
+  const out = NK.serialize[format](serializeGuardInput);
+  serializeGuardOutputs[format] = out;
+  ok(out.indexOf('serialize guard good') >= 0, format + ' serializer keeps a normal cue');
+  ok(out.indexOf('serialize guard max') >= 0, format + ' serializer keeps a MAX_SAFE_INTEGER cue');
+  ok(out.indexOf('broken ') < 0, format + ' serializer drops cues with non-finite or over-max times');
+  ok(out.indexOf('Infinity') < 0 && out.indexOf('NaN') < 0, format + ' serializer emits no Infinity or NaN time');
+}
+ok(serializeGuardOutputs.srt.indexOf('00:00:01,000 --> 00:00:02,000') >= 0, 'srt serializer keeps normal cue timing');
+ok(serializeGuardOutputs.vtt.indexOf('00:00:01.000 --> 00:00:02.000') >= 0, 'vtt serializer keeps normal cue timing');
+ok(serializeGuardOutputs.ass.indexOf('0:00:01.00,0:00:02.00') >= 0, 'ass serializer keeps normal cue timing');
+const maxSrt = NK.time.formatSRT(Number.MAX_SAFE_INTEGER);
+const maxVtt = NK.time.formatVTT(Number.MAX_SAFE_INTEGER);
+const maxAss = NK.time.formatASS(Number.MAX_SAFE_INTEGER);
+ok(serializeGuardOutputs.srt.indexOf(maxSrt + ' --> ' + maxSrt) >= 0, 'srt serializer keeps MAX_SAFE_INTEGER timing');
+ok(serializeGuardOutputs.vtt.indexOf(maxVtt + ' --> ' + maxVtt) >= 0, 'vtt serializer keeps MAX_SAFE_INTEGER timing');
+ok(serializeGuardOutputs.ass.indexOf(maxAss + ',' + maxAss) >= 0, 'ass serializer keeps MAX_SAFE_INTEGER timing');
+eq(serializeGuardOutputs.txt, 'serialize guard good\nserialize guard max\n', 'txt serializer drops the same broken cues and keeps sorted finite cues');
+
 /* parse known documents */
 const srtDoc = '1\n00:00:01,000 --> 00:00:02,500\nHello\n\n2\n00:00:03,000 --> 00:00:04,000\nWorld\n';
 eq(NK.parse.srt(srtDoc), [{ start: 1000, end: 2500, text: 'Hello' }, { start: 3000, end: 4000, text: 'World' }], 'parse SRT doc');
