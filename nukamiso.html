@@ -421,8 +421,15 @@ NK.parse = {
 };
 
 /* ---------- serializers ---------- */
+/* Never silently clamp times that cannot be represented exactly. All four
+   serializers share this sink, so txt drops the same broken cues as the timed
+   formats even though it does not print times. */
 function nkSorted(cues) {
-  return (cues || []).slice().sort(function (a, b) { return (a.start - b.start) || (a.end - b.end); });
+  return (cues || []).filter(function (c) {
+    return c && typeof c.start === 'number' && typeof c.end === 'number' &&
+      Number.isFinite(c.start) && Number.isFinite(c.end) &&
+      c.start <= Number.MAX_SAFE_INTEGER && c.end <= Number.MAX_SAFE_INTEGER;
+  }).slice().sort(function (a, b) { return (a.start - b.start) || (a.end - b.end); });
 }
 function nkEscapeVttText(text) {
   return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
