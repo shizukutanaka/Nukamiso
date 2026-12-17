@@ -425,14 +425,19 @@ NK.parse = {
 };
 
 /* ---------- serializers ---------- */
-/* Never silently clamp times that cannot be represented exactly. All four
-   serializers share this sink, so txt drops the same broken cues as the timed
-   formats even though it does not print times. */
+/* Never silently clamp times that cannot be represented exactly. Cues outside
+   the representable timeline — negative starts, or an end before its start —
+   are dropped here under the same rule NK.sanitizeState applies to saved
+   state, because the time formatters would otherwise print negatives as zero
+   and reversed ranges as corrupt intervals. All four serializers share this
+   sink, so txt drops the same broken cues as the timed formats even though
+   it does not print times. */
 function nkSorted(cues) {
   return (cues || []).filter(function (c) {
     return c && typeof c.start === 'number' && typeof c.end === 'number' &&
       Number.isFinite(c.start) && Number.isFinite(c.end) &&
-      c.start <= Number.MAX_SAFE_INTEGER && c.end <= Number.MAX_SAFE_INTEGER;
+      c.start <= Number.MAX_SAFE_INTEGER && c.end <= Number.MAX_SAFE_INTEGER &&
+      c.start >= 0 && c.end >= c.start;
   }).slice().sort(function (a, b) { return (a.start - b.start) || (a.end - b.end); });
 }
 function nkEscapeVttText(text) {
