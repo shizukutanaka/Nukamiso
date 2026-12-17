@@ -35,6 +35,12 @@ eq(NK.time.parse('01:02:03.500'), 3723500, 'parse vtt time');
 eq(NK.time.parse('02:03.25'), 123250, 'parse MM:SS.mmm');
 eq(NK.time.formatSRT(3723500), '01:02:03,500', 'formatSRT');
 eq(NK.time.formatVTT(3723500), '01:02:03.500', 'formatVTT');
+eq(NK.time.formatCueInput(3723500), '01:02:03,500', 'formatCueInput valid time');
+eq(NK.time.formatCueInput(0), '00:00:00,000', 'formatCueInput zero');
+eq(NK.time.formatCueInput(Number.MAX_SAFE_INTEGER), '2501999792:59:00,991', 'formatCueInput keeps exact upper bound');
+for (const badInputTime of [-1, NaN, Infinity, -Infinity, 0.5, Number.MAX_SAFE_INTEGER + 2000, 1e300, '1000', null, undefined, {}]) {
+  eq(NK.time.formatCueInput(badInputTime), '', 'formatCueInput blanks unsafe time ' + String(badInputTime));
+}
 eq(NK.time.formatASS(3723500), '1:02:03.50', 'formatASS');
 eq(NK.time.parseASS('1:02:03.50'), 3723500, 'parseASS round trip');
 ok(isNaN(NK.time.parse('garbage')), 'parse garbage is NaN');
@@ -733,7 +739,8 @@ function makeCueTableHarness() {
       (el.listeners[type] || []).forEach(function (fn) { fn(ev); });
     }
     renderCues(elements.cueBody, state.cues, true);
-    return { state: state, tbody: elements.cueBody, fire: fire, persistCount: function () { return persistCount; } };
+    return { state: state, tbody: elements.cueBody, fire: fire, persistCount: function () { return persistCount; },
+      render: function () { renderCues(elements.cueBody, state.cues, true); } };
   `;
   return (new Function('NK', 'makeElement', body))(NK, makeFakeElement);
 }
@@ -758,6 +765,29 @@ timeUndoHarness.fire(endTimeInput, 'change');
 endTimeInput.value = '00:00:02,000';
 timeUndoHarness.fire(endTimeInput, 'input', { inputType: 'historyUndo' });
 eq(timeUndoHarness.state.cues[0].end, 2000, 'native undo in end time input commits without blur');
+const brokenTimeDisplayHarness = makeCueTableHarness();
+brokenTimeDisplayHarness.state.cues = [
+  { start: -1, end: 1000, text: 'negative' },
+  { start: NaN, end: NaN, text: 'nan' },
+  { start: Infinity, end: Infinity, text: 'infinite' },
+  { start: Number.MAX_SAFE_INTEGER + 2000, end: Number.MAX_SAFE_INTEGER + 2000, text: 'beyond safe' },
+  { start: 0.5, end: 1500.5, text: 'fractional' },
+  { start: '1000', end: '2000', text: 'strings' },
+  { start: 1000, end: 2000, text: 'valid' }
+];
+brokenTimeDisplayHarness.render();
+eq(brokenTimeDisplayHarness.tbody.children.map(row => [
+  row.children[0].children[0].value,
+  row.children[1].children[0].value
+]), [
+  ['', '00:00:01,000'],
+  ['', ''],
+  ['', ''],
+  ['', ''],
+  ['', ''],
+  ['', ''],
+  ['00:00:01,000', '00:00:02,000']
+], 'cue time inputs blank unsafe values without hiding valid times');
 
 /* ---- dictionary bulk-apply UI regression harness ---- */
 const fileSubSection = html.match(/\$\('fileSub'\)\.addEventListener\('change', function \(\) \{[\s\S]*?\n  \}\);/);

@@ -207,6 +207,10 @@ NK.time = {
   },
   formatSRT: function (ms) { return NK.time._fmt(ms, ','); },
   formatVTT: function (ms) { return NK.time._fmt(ms, '.'); },
+  formatCueInput: function (ms) {
+    if (!Number.isSafeInteger(ms) || ms < 0) return '';
+    return NK.time._fmt(ms, ',');
+  },
   _fmt: function (ms, sep) {
     if (!(ms >= 0)) ms = 0;
     ms = Math.round(ms);
@@ -3164,14 +3168,14 @@ NK.sanitizeState = function (raw) {
   /* ---------- cue tables ---------- */
   function tcInput(val, cls) {
     var inp = document.createElement('input');
-    inp.type = 'text'; inp.className = 'tc ' + (cls || ''); inp.value = NK.time.formatSRT(val);
+    inp.type = 'text'; inp.className = 'tc ' + (cls || ''); inp.value = NK.time.formatCueInput(val);
     return inp;
   }
   function commitTimeInput(inp, cue, prop) {
     var v = NK.time.parse(inp.value);
     if (isNaN(v)) return false;
     cue[prop] = v;
-    inp.value = NK.time.formatSRT(v);
+    inp.value = NK.time.formatCueInput(v);
     persistSoon();
     return true;
   }
@@ -3188,14 +3192,14 @@ NK.sanitizeState = function (raw) {
       var inS = tcInput(cue.start), inE = tcInput(cue.end);
       inS.addEventListener('change', function () {
         commitTimeInput(inS, cue, 'start');
-        inS.value = NK.time.formatSRT(cue.start);
+        inS.value = NK.time.formatCueInput(cue.start);
       });
       inS.addEventListener('input', function (ev) {
         if (isHistoryInput(ev)) commitTimeInput(inS, cue, 'start');
       });
       inE.addEventListener('change', function () {
         commitTimeInput(inE, cue, 'end');
-        inE.value = NK.time.formatSRT(cue.end);
+        inE.value = NK.time.formatCueInput(cue.end);
       });
       inE.addEventListener('input', function (ev) {
         if (isHistoryInput(ev)) commitTimeInput(inE, cue, 'end');
