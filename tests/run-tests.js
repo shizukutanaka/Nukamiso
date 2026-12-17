@@ -37,6 +37,7 @@ eq(NK.time.formatSRT(3723500), '01:02:03,500', 'formatSRT');
 eq(NK.time.formatVTT(3723500), '01:02:03.500', 'formatVTT');
 eq(NK.time.formatCueInput(3723500), '01:02:03,500', 'formatCueInput valid time');
 eq(NK.time.formatCueInput(0), '00:00:00,000', 'formatCueInput zero');
+eq(NK.time.formatCueInput(Number.MAX_SAFE_INTEGER), '2501999792:59:00,991', 'formatCueInput keeps exact upper bound');
 for (const badInputTime of [-1, NaN, Infinity, -Infinity, 0.5, Number.MAX_SAFE_INTEGER + 2000, 1e300, '1000', null, undefined, {}]) {
   eq(NK.time.formatCueInput(badInputTime), '', 'formatCueInput blanks unsafe time ' + String(badInputTime));
 }
