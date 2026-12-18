@@ -643,6 +643,36 @@ for (const saveFormat of ['srt', 'vtt', 'ass', 'txt']) {
 for (const badFormat of ['', 'xml', 42, null, true]) {
   eq(NK.sanitizeState({ format: badFormat }).format, null, 'format ' + JSON.stringify(badFormat) + ' -> null');
 }
+/* per-string text caps: exactly 1000 chars is kept; one char over makes the
+   containing element invalid, so the whole cue or dictionary entry is dropped
+   rather than truncating user text into a different meaning. */
+const textCapAt = 'x'.repeat(1000);
+const textCapOver = 'x'.repeat(1001);
+eq(NK.sanitizeState({ cues: [{ start: 0, end: 1, text: textCapAt }] }).cues,
+   [{ start: 0, end: 1, text: textCapAt }], 'cue text exactly 1000 chars kept');
+eq(NK.sanitizeState({ cues2: [{ start: 0, end: 1, text: textCapAt }] }).cues2,
+   [{ start: 0, end: 1, text: textCapAt }], 'cues2 text exactly 1000 chars kept');
+eq(NK.sanitizeState({ cues: [{ start: 0, end: 1, text: textCapOver }] }).cues,
+   [], 'cue text over 1000 chars drops the cue');
+eq(NK.sanitizeState({ cues2: [{ start: 0, end: 1, text: textCapOver }] }).cues2,
+   [], 'cues2 text over 1000 chars drops the cue');
+const capTextSibling = NK.sanitizeState({ cues: [
+  { start: 0, end: 1, text: textCapOver },
+  { start: 2, end: 3, text: 'valid after overlong' }
+] }).cues;
+eq(capTextSibling, [{ start: 2, end: 3, text: 'valid after overlong' }], 'valid cue after overlong cue text kept');
+eq(NK.sanitizeState({ dict: [{ from: textCapAt, to: textCapAt }] }).dict,
+   [{ from: textCapAt, to: textCapAt }], 'dict strings exactly 1000 chars kept');
+eq(NK.sanitizeState({ dict: [{ from: textCapOver, to: 'ok' }] }).dict,
+   [], 'dict entry with from over 1000 chars dropped');
+eq(NK.sanitizeState({ dict: [{ from: 'ok', to: textCapOver }] }).dict,
+   [], 'dict entry with to over 1000 chars dropped');
+const capDictSibling = NK.sanitizeState({ dict: [
+  { from: 'ok', to: textCapOver },
+  { from: 'valid', to: 'after overlong' }
+] }).dict;
+eq(capDictSibling, [{ from: 'valid', to: 'after overlong' }], 'valid dict entry after overlong string kept');
+
 /* missing text -> '' */
 eq(NK.sanitizeState({ cues: [{ start: 0, end: 1 }] }).cues, [{ start: 0, end: 1, text: '' }], 'cue without text gets empty string');
 eq(NK.sanitizeState({ cues: [{ start: 0, end: 1, text: null }] }).cues, [{ start: 0, end: 1, text: '' }], 'cue with null text gets empty string');
@@ -684,7 +714,15 @@ eq(capDict.length, 1000, 'dict capped at 1000 entries');
 eq(capDict[0], { from: 'from0', to: 'to0' }, 'dict cap keeps first entry');
 eq(capDict[999], { from: 'from999', to: 'to999' }, 'dict cap keeps entry 1000');
 ok(!capDict.some(d => d.from === 'from1000'), 'dict beyond cap dropped');
-const invalidThenValidCues = [null, { start: 'bad', end: 1, text: 'bad' }, { start: -1, end: 1, text: 'bad' }]
+const invalidThenValidDict = [null, { from: 1, to: 'bad' }, { from: 'bad', to: textCapOver }]
+  .concat(makeValidDict(1001));
+const capMixedDict = NK.sanitizeState({ dict: invalidThenValidDict }).dict;
+eq(capMixedDict.length, 1000, 'invalid dict elements do not consume the cap');
+eq(capMixedDict[0], { from: 'from0', to: 'to0' }, 'first valid dict entry kept after invalid elements');
+eq(capMixedDict[999], { from: 'from999', to: 'to999' }, 'valid dict entry 1000 kept after invalid elements');
+ok(!capMixedDict.some(d => d.from === 'from1000'), 'valid dict entry beyond cap dropped after invalid elements');
+const invalidThenValidCues = [null, { start: 'bad', end: 1, text: 'bad' }, { start: -1, end: 1, text: 'bad' },
+  { start: 0, end: 1, text: textCapOver }]
   .concat(makeValidCues(10001, 'v'));
 const capMixedCues = NK.sanitizeState({ cues: invalidThenValidCues }).cues;
 eq(capMixedCues.length, 10000, 'invalid cue elements do not consume the cap');

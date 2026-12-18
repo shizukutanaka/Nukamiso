@@ -937,8 +937,12 @@ NK.burn = {
    row, so one corrupted or hand-edited localStorage entry must not be able to
    exhaust memory or freeze the UI. 10,000 cues covers roughly one cue per
    second across a three-hour film; 1,000 entries is ample for a hand-built
-   correction dictionary. Invalid elements do not consume these caps. */
+   correction dictionary. The per-string cap is the per-cue text budget already
+   used for the import cap: 10,000,000 input chars / 10,000 cues = 1,000 chars.
+   Dictionary strings are cue-text fragments, so the same budget applies to
+   them. Invalid elements do not consume these caps. */
 var SANITIZE_MAX_DICT = 1000;
+var SANITIZE_MAX_TEXT_CHARS = 1000;
 NK.sanitizeState = function (raw) {
   var out = { cues: [], cues2: [], dict: [], lang: null, format: null };
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
@@ -955,6 +959,7 @@ NK.sanitizeState = function (raw) {
       var text = '';
       if (typeof c.text === 'string') text = c.text;
       else if (c.text !== null && c.text !== undefined) text = String(c.text);
+      if (text.length > SANITIZE_MAX_TEXT_CHARS) continue;
       res.push({ start: c.start, end: c.end, text: text });
       if (res.length >= SANITIZE_MAX_CUES) break;
     }
@@ -967,6 +972,7 @@ NK.sanitizeState = function (raw) {
       var d = raw.dict[i];
       if (!d || typeof d !== 'object' || Array.isArray(d)) continue;
       if (typeof d.from !== 'string' || typeof d.to !== 'string') continue;
+      if (d.from.length > SANITIZE_MAX_TEXT_CHARS || d.to.length > SANITIZE_MAX_TEXT_CHARS) continue;
       out.dict.push({ from: d.from, to: d.to });
       if (out.dict.length >= SANITIZE_MAX_DICT) break;
     }
