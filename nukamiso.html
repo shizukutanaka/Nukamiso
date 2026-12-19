@@ -197,6 +197,7 @@ NK.time = {
     if (!m) return NaN;
     var h = m[1] ? parseInt(m[1], 10) : 0;
     var min = parseInt(m[2], 10), sec = parseInt(m[3], 10);
+    if (min > 59 || sec > 59) return NaN;
     var frac = m[4] || '';
     var ms = 0;
     if (frac.length === 1) ms = parseInt(frac, 10) * 100;
@@ -230,8 +231,10 @@ NK.time = {
     if (typeof str !== 'string') return NaN;
     var m = str.trim().match(/^(\d+):(\d{1,2}):(\d{1,2})\.(\d{1,2})$/);
     if (!m) return NaN;
+    var min = parseInt(m[2], 10), sec = parseInt(m[3], 10);
+    if (min > 59 || sec > 59) return NaN;
     var cs = parseInt(m[4].length === 1 ? m[4] + '0' : m[4], 10);
-    var out = ((parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) * 60 + parseInt(m[3], 10)) * 1000 + cs * 10;
+    var out = ((parseInt(m[1], 10) * 60 + min) * 60 + sec) * 1000 + cs * 10;
     return Number.isSafeInteger(out) ? out : NaN;
   }
 };

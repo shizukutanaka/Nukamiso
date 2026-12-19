@@ -49,6 +49,35 @@ ok(isNaN(NK.time.parse(hugeHour + ':00:00,000')), 'parse overflowing hour is NaN
 ok(isNaN(NK.time.parseASS(hugeHour + ':00:00.00')), 'parseASS overflowing hour is NaN');
 eq(NK.parse.srt('1\n' + hugeHour + ':00:00,000 --> 00:00:01,000\nOverflow\n'), [], 'SRT parser skips overflowing time cue');
 eq(NK.time.parse('100:00:00,000'), 360000000, 'parse large finite hour unchanged');
+eq(NK.time.parse('00:00:59,999'), 59999, 'parse accepts seconds boundary 59');
+ok(isNaN(NK.time.parse('00:00:60,000')), 'parse rejects seconds 60 in HH:MM:SS');
+ok(isNaN(NK.time.parse('00:00:99,000')), 'parse rejects seconds 99 in HH:MM:SS');
+eq(NK.time.parse('00:59:59,999'), 3599999, 'parse accepts minutes boundary 59');
+ok(isNaN(NK.time.parse('00:60:00,000')), 'parse rejects minutes 60 in HH:MM:SS');
+eq(NK.time.parse('99:00:00,000'), 356400000, 'parse keeps large hour with zeroed minute and second fields');
+eq(NK.time.parse('59:59.999'), 3599999, 'parse accepts MM:SS boundary 59:59');
+ok(isNaN(NK.time.parse('60:00.000')), 'parse rejects minutes 60 in MM:SS');
+ok(isNaN(NK.time.parse('00:60.000')), 'parse rejects seconds 60 in MM:SS');
+eq(NK.time.parseASS('0:00:59.99'), 59990, 'parseASS accepts seconds boundary 59');
+ok(isNaN(NK.time.parseASS('0:00:60.00')), 'parseASS rejects seconds 60');
+eq(NK.time.parseASS('0:59:59.99'), 3599990, 'parseASS accepts minutes boundary 59');
+ok(isNaN(NK.time.parseASS('0:60:00.00')), 'parseASS rejects minutes 60');
+eq(NK.time.parseASS('999:00:00.00'), 3596400000, 'parseASS keeps large hour with zeroed minute and second fields');
+const rangedBadSrt = '1\n00:00:00,000 --> 00:00:01,000\nbefore\n\n2\n00:00:99,000 --> 00:02:00,000\nbroken seconds\n\n3\n00:02:10,000 --> 00:02:20,000\nafter\n';
+eq(NK.parse.srt(rangedBadSrt), [
+  { start: 0, end: 1000, text: 'before' },
+  { start: 130000, end: 140000, text: 'after' }
+], 'SRT parser skips out-of-range middle cue and keeps valid siblings');
+const rangedBadVtt = 'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nbefore\n\n00:60:00.000 --> 01:00:00.000\nbroken minutes\n\n01:00:10.000 --> 01:00:20.000\nafter\n';
+eq(NK.parse.vtt(rangedBadVtt), [
+  { start: 0, end: 1000, text: 'before' },
+  { start: 3610000, end: 3620000, text: 'after' }
+], 'VTT parser skips out-of-range middle cue and keeps valid siblings');
+const rangedBadAss = '[Events]\nFormat: Layer, Start, End, Text\nDialogue: 0,0:00:00.00,0:00:01.00,before\nDialogue: 0,0:00:99.00,0:02:00.00,broken seconds\nDialogue: 0,0:02:10.00,0:02:20.00,after\n';
+eq(NK.parse.ass(rangedBadAss), [
+  { start: 0, end: 1000, text: 'before' },
+  { start: 130000, end: 140000, text: 'after' }
+], 'ASS parser skips out-of-range middle cue and keeps valid siblings');
 const impreciseHour = '9'.repeat(12);
 ok(isNaN(NK.time.parse(impreciseHour + ':00:00,000')), 'parse hour beyond exact millisecond range is NaN');
 ok(isNaN(NK.time.parseASS(impreciseHour + ':00:00.00')), 'parseASS hour beyond exact millisecond range is NaN');
