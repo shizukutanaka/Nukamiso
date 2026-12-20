@@ -182,6 +182,7 @@ const serializeGuardInput = [
   { start: 1000, end: NaN, text: 'broken nan end' },
   { start: Number.MAX_SAFE_INTEGER + 1, end: Number.MAX_SAFE_INTEGER + 2, text: 'broken over start' },
   { start: 1000, end: Number.MAX_SAFE_INTEGER + 1, text: 'broken over end' },
+  { start: 1000.4, end: 2000.6, text: 'broken fractional times' },
   serializeGuardGood
 ];
 const serializeGuardOutputs = {};
@@ -190,7 +191,7 @@ for (const format of ['srt', 'vtt', 'ass', 'txt']) {
   serializeGuardOutputs[format] = out;
   ok(out.indexOf('serialize guard good') >= 0, format + ' serializer keeps a normal cue');
   ok(out.indexOf('serialize guard max') >= 0, format + ' serializer keeps a MAX_SAFE_INTEGER cue');
-  ok(out.indexOf('broken ') < 0, format + ' serializer drops cues with non-finite or over-max times');
+  ok(out.indexOf('broken ') < 0, format + ' serializer drops cues with non-finite, over-max, or fractional times');
   ok(out.indexOf('Infinity') < 0 && out.indexOf('NaN') < 0, format + ' serializer emits no Infinity or NaN time');
 }
 ok(serializeGuardOutputs.srt.indexOf('00:00:01,000 --> 00:00:02,000') >= 0, 'srt serializer keeps normal cue timing');
@@ -393,6 +394,23 @@ eq(NK.cues.shift([{ start: Number.MAX_SAFE_INTEGER - 100, end: Number.MAX_SAFE_I
 const hugePositiveShift = NK.cues.shift(shiftEdgeCue, 1e308);
 eq(NK.sanitizeState(JSON.parse(JSON.stringify({ cues: hugePositiveShift }))).cues, hugePositiveShift,
    'huge positive shift survives persistence sanitizing instead of silently dropping cues');
+function shiftSeconds(value) {
+  return NK.time.parseShiftSeconds ? NK.time.parseShiftSeconds(value) : 'missing parseShiftSeconds';
+}
+eq(shiftSeconds('+0.5s'), 0.5, 'shift parser accepts the placeholder-signed seconds form');
+eq(shiftSeconds(' 1.25 '), 1.25, 'shift parser accepts surrounding whitespace');
+eq(shiftSeconds('-2s'), -2, 'shift parser accepts a negative seconds suffix form');
+eq(shiftSeconds('1e2'), 100, 'shift parser accepts exponent notation as a number');
+for (const badShift of ['', 's', '1junk', '1,5', '0x10', 'Infinity', 'NaN', '+']) {
+  ok(isNaN(shiftSeconds(badShift)), 'shift parser rejects non-plain seconds input ' + JSON.stringify(badShift));
+}
+function speechRange(endMs, lastFinalEndMs, text) {
+  return NK.cues.speechRange ? NK.cues.speechRange(endMs, lastFinalEndMs, text) : 'missing speechRange';
+}
+eq(speechRange(10000, 9000, 'x'), { start: 9200, end: 10000 }, 'speech range keeps ordinary monotonic timing');
+eq(speechRange(50000, 100000, 'x'), { start: 49200, end: 50000 }, 'speech range after a backward seek does not invert');
+eq(speechRange(10000, 10000, 'x'), { start: 10000, end: 10001 }, 'speech range never rounds to a zero-length cue');
+eq(speechRange(NaN, 0, 'x'), null, 'speech range rejects non-finite end time');
 const sp = NK.cues.split([{ start: 0, end: 4000, text: 'a\nb' }], 0);
 eq(sp, [{ start: 0, end: 2000, text: 'a' }, { start: 2000, end: 4000, text: 'b' }], 'split at newline');
 const mg = NK.cues.merge(sp, 0);
@@ -501,6 +519,8 @@ ok(TX.ENGINE_SIZE_MB > 0 && TX.SAMPLE_RATE === 16000 && TX.CHUNK_MS === 30000, '
 eq(TX.planChunks(0), [], 'planChunks zero duration');
 eq(TX.planChunks(-5000), [], 'planChunks negative duration');
 eq(TX.planChunks(NaN), [], 'planChunks NaN duration');
+eq(TX.planChunks(Infinity), [], 'planChunks infinite duration is invalid instead of hanging');
+eq(TX.planChunks(-Infinity), [], 'planChunks negative-infinite duration');
 eq(TX.planChunks(11000), [{ startMs: 0, endMs: 11000 }], 'planChunks short file = one chunk');
 eq(TX.planChunks(61000), [
   { startMs: 0, endMs: 30000 }, { startMs: 30000, endMs: 60000 }, { startMs: 60000, endMs: 61000 }
@@ -665,6 +685,8 @@ eq(NK.sanitizeState({ cues: [{ start: true, end: 1, text: 'x' }] }).cues, [], 'c
 eq(NK.sanitizeState({ cues: [{ start: 0, end: Infinity, text: 'x' }] }).cues, [], 'cue with end Infinity dropped');
 eq(NK.sanitizeState({ cues: [{ start: 0, end: NaN, text: 'x' }] }).cues, [], 'cue with end NaN dropped');
 eq(NK.sanitizeState({ cues: [{ start: 0, end: '2' }] }).cues, [], 'cue with string end dropped');
+eq(NK.sanitizeState({ cues: [{ start: 1000.4, end: 2000.6, text: 'fraction' }] }).cues, [], 'cue with fractional millisecond times dropped');
+eq(NK.sanitizeState({ cues: [{ start: 1000, end: 2000.5, text: 'fraction end' }] }).cues, [], 'cue with fractional millisecond end dropped');
 /* out-of-range cue times dropped, zero-length and normal cues kept */
 eq(NK.sanitizeState({ cues: [{ start: -5000, end: 1000, text: 'neg' }] }).cues, [], 'cue with negative start dropped');
 eq(NK.sanitizeState({ cues: [{ start: 5000, end: 1000, text: 'rev' }] }).cues, [], 'cue with end before start dropped');
@@ -907,6 +929,79 @@ eq(brokenTimeDisplayHarness.tbody.children.map(row => [
   ['', ''],
   ['00:00:01,000', '00:00:02,000']
 ], 'cue time inputs blank unsafe values without hiding valid times');
+
+const shiftButtonSection = html.match(/\$\('btnShift'\)\.addEventListener\('click', function \(\) \{[\s\S]*?\n  \}\);/);
+ok(!!shiftButtonSection, 'shift button handler section found in UI script');
+function makeShiftButtonHarness(inputValue) {
+  const body = `
+    var state = { cues: [{ start: 1000, end: 2000, text: 'alpha' }] };
+    var captured = { calls: 0, isMain: null, cues: null };
+    var btnShift = { listeners: {}, addEventListener: function (type, fn) { this.listeners[type] = fn; } };
+    var elements = { btnShift: btnShift, shiftSec: { value: inputValue } };
+    var $ = function (id) { return elements[id]; };
+    function setCues(isMain, cues) { captured.calls++; captured.isMain = isMain; captured.cues = cues; }
+  ` + (shiftButtonSection ? shiftButtonSection[0] : '') + `
+    btnShift.listeners.click();
+    return captured;
+  `;
+  return (new Function('NK', 'inputValue', body))(NK, inputValue);
+}
+const goodShiftHarness = makeShiftButtonHarness('+0.5s');
+eq(goodShiftHarness.cues, [{ start: 1500, end: 2500, text: 'alpha' }], 'shift button applies a well-formed seconds shift');
+eq(goodShiftHarness.isMain, true, 'shift button updates the main cue track');
+const junkShiftHarness = makeShiftButtonHarness('1junk');
+eq(junkShiftHarness.calls, 0, 'shift button rejects trailing junk instead of applying its numeric prefix');
+
+const asrButtonSection = html.match(/\$\('btnAsr'\)\.addEventListener\('click', function \(\) \{[\s\S]*?\n  \}\);/);
+ok(!!asrButtonSection, 'speech recognition handler section found in UI script');
+function makeAsrSeekHarness() {
+  const body = `
+    var captured = { cues: null, isMain: null };
+    var mediaTime = 100000;
+    var mediaEl = { duration: 120, currentTime: 100 };
+    function mediaNowMs() { return mediaTime; }
+    var recog = null, recogOn = false, recogBase = 0, recogStartPerf = 0, lastFinalAt = 0, recogInstance = null;
+    var performance = { now: function () { return 0; } };
+    function SR() {
+      recogInstance = this;
+      this.start = function () { };
+      this.stop = function () { };
+    }
+    var btnAsr = {
+      listeners: {},
+      classList: { add: function () { }, remove: function () { } },
+      querySelector: function () { return { textContent: '' }; },
+      addEventListener: function (type, fn) { this.listeners[type] = fn; }
+    };
+    var elements = {
+      btnAsr: btnAsr,
+      selAsrLang: { value: 'en-US' },
+      chkDictAuto: { checked: false },
+      asrInterim: { textContent: '' },
+      asrStatus: { textContent: '' }
+    };
+    var $ = function (id) { return elements[id]; };
+    var state = { cues: [] };
+    function setCues(isMain, cues) { captured.isMain = isMain; captured.cues = cues; state.cues = cues; }
+    function t(k) { return k; }
+  ` + (asrButtonSection ? asrButtonSection[0] : '') + `
+    btnAsr.listeners.click();
+    function finalResult(text) {
+      var result = [{ transcript: text }];
+      result.isFinal = true;
+      recogInstance.onresult({ resultIndex: 0, results: [result] });
+    }
+    finalResult('x');
+    mediaTime = 50000;
+    finalResult('x');
+    return captured;
+  `;
+  return (new Function('NK', body))(NK);
+}
+const asrSeekHarness = makeAsrSeekHarness();
+eq(asrSeekHarness.isMain, true, 'speech recognition updates the main cue track');
+eq(asrSeekHarness.cues[0], { start: 49200, end: 50000, text: 'x' }, 'speech recognition after a backward media seek keeps a positive in-timeline cue');
+ok(asrSeekHarness.cues.every(c => c.end > c.start), 'speech recognition emits no zero-length or reversed cues across a backward seek');
 
 /* ---- dictionary bulk-apply UI regression harness ---- */
 const fileSubSection = html.match(/\$\('fileSub'\)\.addEventListener\('change', function \(\) \{[\s\S]*?\n  \}\);/);

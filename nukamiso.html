@@ -236,6 +236,13 @@ NK.time = {
     var cs = parseInt(m[4].length === 1 ? m[4] + '0' : m[4], 10);
     var out = ((parseInt(m[1], 10) * 60 + min) * 60 + sec) * 1000 + cs * 10;
     return Number.isSafeInteger(out) ? out : NaN;
+  },
+  parseShiftSeconds: function (str) {
+    if (typeof str !== 'string') return NaN;
+    var m = str.trim().match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)(?:\s*s)?$/i);
+    if (!m) return NaN;
+    var out = Number(m[1]);
+    return Number.isFinite(out) ? out : NaN;
   }
 };
 
@@ -443,8 +450,7 @@ NK.parse = {
 function nkSorted(cues) {
   return (cues || []).filter(function (c) {
     return c && typeof c.start === 'number' && typeof c.end === 'number' &&
-      Number.isFinite(c.start) && Number.isFinite(c.end) &&
-      c.start <= Number.MAX_SAFE_INTEGER && c.end <= Number.MAX_SAFE_INTEGER &&
+      Number.isSafeInteger(c.start) && Number.isSafeInteger(c.end) &&
       c.start >= 0 && c.end >= c.start;
   }).slice().sort(function (a, b) { return (a.start - b.start) || (a.end - b.end); });
 }
@@ -674,6 +680,22 @@ NK.dict = {
 
 /* ---------- cue operations ---------- */
 NK.cues = {
+  speechRange: function (endMs, lastFinalEndMs, text) {
+    var end = Number(endMs);
+    if (!Number.isFinite(end) || end < 0) return null;
+    var estimate = end - Math.max(800, String(text == null ? '' : text).length * 180);
+    var last = Number(lastFinalEndMs);
+    var baseline = Number.isFinite(last) ? last : 0;
+    if (baseline > end) baseline = 0;
+    var start = Math.max(baseline, estimate);
+    if (!(start >= 0)) start = 0;
+    var startMs = Math.round(start), endMs = Math.round(end);
+    if (endMs <= startMs) {
+      if (startMs >= Number.MAX_SAFE_INTEGER) return null;
+      endMs = startMs + 1;
+    }
+    return { start: startMs, end: endMs };
+  },
   shift: function (cues, deltaMs) {
     var delta = Number(deltaMs);
     if (!Number.isFinite(delta)) {
@@ -761,7 +783,7 @@ NK.transcribe = {
     var out = [];
     var total = Math.floor(Number(durationMs));
     var step = Math.floor(Number(chunkMs)) || NK.transcribe.CHUNK_MS;
-    if (!(total > 0) || !(step > 0)) return out;
+    if (!Number.isFinite(total) || !(total > 0) || !(step > 0)) return out;
     for (var s = 0; s < total; s += step) {
       out.push({ startMs: s, endMs: Math.min(total, s + step) });
     }
@@ -962,8 +984,7 @@ NK.sanitizeState = function (raw) {
       var c = list[i];
       if (!c || typeof c !== 'object' || Array.isArray(c)) continue;
       if (typeof c.start !== 'number' || typeof c.end !== 'number') continue;
-      if (!Number.isFinite(c.start) || !Number.isFinite(c.end)) continue;
-      if (c.start > Number.MAX_SAFE_INTEGER || c.end > Number.MAX_SAFE_INTEGER) continue;
+      if (!Number.isSafeInteger(c.start) || !Number.isSafeInteger(c.end)) continue;
       if (c.start < 0 || c.end < c.start) continue;
       var text = '';
       if (typeof c.text === 'string') text = c.text;
@@ -3390,7 +3411,7 @@ NK.sanitizeState = function (raw) {
     setCues(true, c);
   });
   $('btnShift').addEventListener('click', function () {
-    var sec = parseFloat($('shiftSec').value);
+    var sec = NK.time.parseShiftSeconds($('shiftSec').value);
     if (isNaN(sec)) return;
     setCues(true, NK.cues.shift(state.cues, Math.round(sec * 1000)));
   });
@@ -3459,9 +3480,10 @@ NK.sanitizeState = function (raw) {
           if (!text) continue;
           if ($('chkDictAuto').checked) text = NK.dict.apply(text);
           var end = mediaNowMs();
-          var start = Math.max(lastFinalAt, end - Math.max(800, text.length * 180));
+          var range = NK.cues.speechRange(end, lastFinalAt, text);
+          if (!range) continue;
           var c = state.cues.slice();
-          c.push({ start: Math.round(start), end: Math.round(end), text: text });
+          c.push({ start: range.start, end: range.end, text: text });
           c.sort(function (a, b) { return a.start - b.start; });
           lastFinalAt = end;
           setCues(true, c);
