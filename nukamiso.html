@@ -288,6 +288,11 @@ function nkDecodeAssText(text) {
         continue;
       }
     }
+    if (ch === '\\' && src.charAt(i + 1) === '{' && src.charAt(i + 2) === '{' && src.charAt(i + 3) === '}') {
+      out += '{';
+      i += 4;
+      continue;
+    }
     if (ch === '{') {
       var close = src.indexOf('}', i + 1);
       if (close >= 0) { i = close + 1; continue; }
@@ -458,6 +463,7 @@ function nkBlockSafeText(text) {
 function nkEscapeAssText(text) {
   return String(text).replace(/\r\n?/g, '\n')
     .replace(/\\(?=(?:\u2060)*[Nnh])/g, '\\' + NK_ASS_WORD_JOINER)
+    .replace(/\{/g, '\\{{}')
     .replace(/\n/g, '\\N');
 }
 NK.serialize = {
