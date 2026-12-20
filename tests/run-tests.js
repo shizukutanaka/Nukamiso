@@ -119,6 +119,28 @@ const assExistingWordJoiner = [
 ok(cueEq(NK.parse.ass(NK.serialize.ass(assExistingWordJoiner)), assExistingWordJoiner), 'ASS round trip preserves a pre-existing word joiner in literal controls');
 const assOverrideDoc = '[Script Info]\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.50,Default,,0,0,0,,{\\pos(1,2)}Hello{\\i0} world\n';
 eq(NK.parse.ass(assOverrideDoc), [{ start: 1000, end: 2500, text: 'Hello world' }], 'parse ASS still strips override blocks');
+const assBraceTexts = [
+  'see {note} here',
+  '{',
+  '}',
+  '{}',
+  '\\{',
+  '\\}',
+  '{\\}',
+  '\\{}N',
+  'x' + wj + '{y}' + wj + 'z',
+  '\\' + wj + '{',
+  '{note}\\Ntail',
+  '\\{{}'
+];
+for (const braceText of assBraceTexts) {
+  const braceCue = [{ start: 1000, end: 2500, text: braceText }];
+  ok(cueEq(NK.parse.ass(NK.serialize.ass(braceCue)), braceCue), 'ASS round trip preserves literal braces ' + JSON.stringify(braceText));
+}
+const assBraceOut = NK.serialize.ass([{ start: 1000, end: 2500, text: 'see {note} here' }]);
+ok(assBraceOut.indexOf('see \\' + '{{}note} here') >= 0, 'ASS serializer escapes an opening brace with an empty override block');
+const assBraceAndOverrideDoc = '[Script Info]\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.50,Default,,0,0,0,,{\\pos(1,2)}before \\{{}note}{\\i0} after\n';
+eq(NK.parse.ass(assBraceAndOverrideDoc), [{ start: 1000, end: 2500, text: 'before {note} after' }], 'parse ASS strips override blocks while keeping escaped literal braces');
 const vttSpecials = [
   { start: 1000, end: 2500, text: '1 < 2 > 1 & fish &lt;3\nliteral <b> tag' }
 ];
