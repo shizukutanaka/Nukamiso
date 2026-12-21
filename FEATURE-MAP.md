@@ -158,3 +158,11 @@ xvfb-run -a <electron-binary> tests/ui-main.js --no-sandbox
 - 10分を超える動画の焼き込みメモリ限界
 - Chrome 実機での Web Speech API 音声入力
 - Tauri 実機での `showSaveFilePicker` 保存ダイアログ動作
+
+## 確かめ方
+
+### テスト/検証コマンド
+```bash
+node tests/run-tests.js    # ヘッドレス全テスト（2026-12-21 実測: 508 passed）
+```
+- 実 UI テスト（`tests/ui-main.js`）は Electron 実行バイナリと Xvfb が必要で、上記のヘッドレスゲートには含まれない。
