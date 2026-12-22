@@ -163,6 +163,21 @@ ok(cueEq(NK.parse.vtt(NK.serialize.vtt(blankLineCues)), blankLineExpected), 'VTT
 ok(NK.serialize.srt(blankLineCues).indexOf('first paragraph\n\nsecond') < 0, 'SRT serializer emits no blank line inside a cue block');
 eq(NK.parse.vtt('WEBVTT\n\n00:01.000 --> 00:02.500\nfish &amp; chips &lt;3\n'),
    [{ start: 1000, end: 2500, text: 'fish & chips <3' }], 'parse VTT decodes escaped entities');
+const vttEntityCue = function (text) { return 'WEBVTT\n\n00:01.000 --> 00:02.500\n' + text + '\n'; };
+for (const surrogateEntity of ['&#xD800;', '&#xDFFF;', '&#55296;', '&#57343;']) {
+  eq(NK.parse.vtt(vttEntityCue('before ' + surrogateEntity + ' after')),
+     [{ start: 1000, end: 2500, text: 'before \uFFFD after' }],
+     'parse VTT replaces lone surrogate numeric entity ' + surrogateEntity + ' with U+FFFD');
+}
+eq(NK.parse.vtt(vttEntityCue('astral &#x1F600; stays')),
+   [{ start: 1000, end: 2500, text: 'astral \u{1F600} stays' }],
+   'parse VTT keeps a valid astral numeric entity');
+eq(NK.parse.vtt(vttEntityCue('named &amp; &lt; &gt; &quot; &apos; &nbsp; stay')),
+   [{ start: 1000, end: 2500, text: 'named & < > \" \' \u00a0 stay' }],
+   'parse VTT keeps named entity decoding');
+eq(NK.parse.vtt(vttEntityCue('out &#x110000; and &#1114112; stay')),
+   [{ start: 1000, end: 2500, text: 'out &#x110000; and &#1114112; stay' }],
+   'parse VTT keeps out-of-range numeric entities unchanged');
 /* TXT is a plain line format: a multi-line cue occupies multiple lines,
    so the round trip preserves the sequence of text lines. */
 eq(NK.parse.txt(NK.serialize.txt(sample)).map(c => c.text),
