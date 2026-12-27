@@ -178,6 +178,19 @@ eq(NK.parse.vtt(vttEntityCue('named &amp; &lt; &gt; &quot; &apos; &nbsp; stay'))
 eq(NK.parse.vtt(vttEntityCue('out &#x110000; and &#1114112; stay')),
    [{ start: 1000, end: 2500, text: 'out &#x110000; and &#1114112; stay' }],
    'parse VTT keeps out-of-range numeric entities unchanged');
+for (const zeroEntity of ['&#0;', '&#x0;', '&#00;', '&#x00;']) {
+  eq(NK.parse.vtt(vttEntityCue('before ' + zeroEntity + ' after')),
+     [{ start: 1000, end: 2500, text: 'before \uFFFD after' }],
+     'parse VTT replaces zero numeric entity ' + zeroEntity + ' with U+FFFD');
+}
+eq(NK.parse.vtt(vttEntityCue('tab &#9; stays')),
+   [{ start: 1000, end: 2500, text: 'tab \t stays' }],
+   'parse VTT keeps a tab numeric entity unchanged');
+const zeroEntityCues = NK.parse.vtt(vttEntityCue('zero &#0; becomes replacement'));
+eq(zeroEntityCues, [{ start: 1000, end: 2500, text: 'zero \uFFFD becomes replacement' }], 'parse VTT decodes zero numeric entity to U+FFFD');
+const zeroEntitySerialized = NK.serialize.vtt(zeroEntityCues);
+ok(zeroEntitySerialized.indexOf('\u0000') < 0, 'VTT serialize after zero numeric entity parse emits no U+0000');
+ok(zeroEntitySerialized.indexOf('\uFFFD') >= 0, 'VTT serialize after zero numeric entity parse keeps U+FFFD');
 /* TXT is a plain line format: a multi-line cue occupies multiple lines,
    so the round trip preserves the sequence of text lines. */
 eq(NK.parse.txt(NK.serialize.txt(sample)).map(c => c.text),
